@@ -1,0 +1,107 @@
+.scene-object-viewer {
+  color: #29483b;
+  min-width: 0;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid #dce3d5;
+  border-radius: 12px;
+  background: #f8f8ef;
+}
+.scene-object-viewer summary {
+  display: flex;
+  min-height: 49px;
+  padding: 8px 10px;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  list-style: none;
+}
+.scene-object-viewer summary::-webkit-details-marker { display: none; }
+.scene-object-viewer summary:hover { background: #f0f3e8; }
+.scene-object-viewer summary:focus-visible,
+.scene-object-viewer button:focus-visible,
+.scene-object-viewer canvas:focus-visible { outline: 2px solid #a85035; outline-offset: -3px; }
+.scene-object-emblem {
+  display: grid;
+  flex: 0 0 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid #d9e3d4;
+  border-radius: 7px;
+  background: #e9eee1;
+}
+.scene-object-title {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.scene-object-title small { color: #526a59; font-size: 10px; }
+.scene-object-title strong { font-size: 13px; font-weight: 730; }
+.scene-object-disclosure { display: flex; flex: none; }
+.scene-object-viewer[open] .scene-object-disclosure { transform: rotate(180deg); }
+.scene-object-content {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 9px 10px;
+}
+.scene-object-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #dde2d3;
+  border-radius: 9px;
+  background:
+    radial-gradient(ellipse at 50% 44%, #fffef0, transparent 65%),
+    repeating-linear-gradient(90deg, transparent 0 22px, #758c6814 22px 23px),
+    repeating-linear-gradient(0deg, transparent 0 22px, #758c6814 22px 23px),
+    #e8ebde;
+}
+.scene-object-stage::before {
+  position: absolute;
+  inset: 78% 22% 8%;
+  border-radius: 50%;
+  background: #244c3828;
+  filter: blur(6px);
+  pointer-events: none;
+  content: '';
+}
+.scene-object-stage canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: auto;
+  max-width: 410px;
+  touch-action: none;
+  cursor: grab;
+}
+.scene-object-stage canvas.is-dragging { cursor: grabbing; }
+.scene-object-controls { display: flex; gap: 6px; }
+.scene-object-controls button {
+  display: grid;
+  width: 38px;
+  height: 34px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #dae2d4;
+  border-radius: 6px;
+  background: #fffefa;
+  color: #29483b;
+  cursor: pointer;
+}
+.scene-object-controls button:hover { background: #e8eee2; }
+.scene-object-content p {
+  margin: 0;
+  color: #526454;
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
+}
+.scene-object-viewer [hidden] { display: none; }
+
+@media (pointer: coarse) {
+  .scene-object-controls button { width: 44px; height: 44px; }
+}
