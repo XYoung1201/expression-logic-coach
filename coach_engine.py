@@ -177,7 +177,7 @@ def coach_transfer(exercise):
     return {
         "quote": anchor,
         "feedback": f"{exercise.teacher['name']}：迁移题里，我留意到「{anchor}」。"
-                    f"\n\n收束示范（不计入独立样本）\n{example}\n{difference}",
+                    f"\n\n参考说法（教练示范，不算你的成绩）\n{example}\n{difference}",
         "next": COMPLETION,
     }
 

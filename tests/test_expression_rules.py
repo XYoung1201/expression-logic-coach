@@ -90,7 +90,7 @@ class ReviewPayloadTest(unittest.TestCase):
         from expression_rules import build_review
         review = build_review(exercise, "bounded", "这个咖啡肯定比你以前喝的好")
         self.assertEqual(review["verdict"], {"kind": "partial", "label": "部分说清"})
-        self.assertEqual(review["capped"], "范围不夸大")
+        self.assertEqual(review["capped"], "别把话说满")
         self.assertNotIn("capped", build_review(exercise, "bounded", "大家"[:0] or "手冲"))
 
     def test_rule_that_stops_applying_is_not_counted_as_resolved(self):

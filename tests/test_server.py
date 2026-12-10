@@ -144,7 +144,7 @@ class LocalCoachTest(unittest.TestCase):
         result = self.coach.run(submission("transfer"))
         self.assertIn(result["quote"], TRANSFER)
         self.assertIn("示范", result["feedback"])
-        self.assertIn("独立样本", result["feedback"])
+        self.assertIn("不算你的成绩", result["feedback"])
         self.assertIn("如果五分钟内无法补齐", result["feedback"])
         self.assertEqual(result["next"], "本轮完成。")
 

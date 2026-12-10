@@ -70,8 +70,9 @@ class CourseCoachingTests(unittest.TestCase):
                 self.assertEqual(parallel.transfer_prompt, objectives[base.objective]["parallel"]["prompt"])
                 self.assertNotEqual(base.transfer_prompt, parallel.transfer_prompt)
                 for lesson in (base, parallel):
-                    self.assertEqual(re.sub(r"「[^」]*」", "", lesson.transfer_prompt).count("？"), 1)
-                    self.assertTrue(lesson.transfer_prompt.endswith("？"))
+                    # One request: a question, or a plain "用三四句话…" passage task.
+                    self.assertLessEqual(re.sub(r"「[^」]*」", "", lesson.transfer_prompt).count("？"), 1)
+                    self.assertTrue(lesson.transfer_prompt.endswith("？") or re.search(r"[两三四五]+句话", lesson.transfer_prompt))
                     self.assertNotIn(lesson.transfer_prompt, scene["setting"])
                     self.assertTrue(lesson.transfer_example.strip())
                     self.assertNotIn(lesson.transfer_example, lesson.transfer_prompt)

@@ -80,11 +80,15 @@ class CatalogTests(unittest.TestCase):
                 self.assertIs(type(scene["minutes"]), int)
                 self.assertGreater(scene["minutes"], 0)
                 self.assertIn(scene["difficulty"], {"入门", "进阶", "挑战"})
-                self.assertTrue(scene["setting"].startswith("训练设定："))
+                # Plain situation text: no internal labels such as 训练设定.
+                self.assertNotRegex(scene["setting"], r"^\S{2,6}：")
                 self.assertLessEqual(scene["opening"].count("？"), 1)
-                for field in ("probe", "transfer"):
-                    self.assertEqual(scene[field].count("？"), 1, field)
-                    self.assertTrue(scene[field].endswith("？"), field)
+                self.assertGreaterEqual(scene["probe"].count("？"), 1)
+                self.assertTrue(scene["probe"].endswith(("？", "？」")))
+                # Opening and transfer ask for a short connected passage, not one line.
+                for field in ("opening", "transfer"):
+                    self.assertRegex(scene[field], r"[两三四五]+句话", field)
+                    self.assertLessEqual(scene[field].count("？"), 1, field)
                 self.assertEqual(len({scene[key] for key in ("opening", "probe", "transfer")}), 3)
 
     def test_vocabulary_cards_have_distinct_visuals_examples_and_exercises(self):

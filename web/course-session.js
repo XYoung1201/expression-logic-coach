@@ -77,7 +77,7 @@ export function buildSteps(data, config, records) {
   }
   if (config.kind === 'review') {
     return [
-      writeStep('review-old', config.oldSeen ? '旧题独立作答' : '第一份独立样本', '', {type:'blind', cardId:config.oldId}),
+      writeStep('review-old', config.oldSeen ? '旧题独立作答' : '第一次自己作答', '', {type:'blind', cardId:config.oldId}),
       writeStep('review-new', '同组第二题', '', {type:'blind', cardId:config.newId}),
       notice('review-compare', '两份样本的证据', '', {type:'review-compare'}),
       reflect(),

@@ -20,13 +20,13 @@ function wordMotion(visual, fallback) {
   return fallback
 }
 const stageTitles = {
-  first: '初次表达',
-  retry: '重讲一遍',
-  transfer: '换个情境',
+  first: '先说一遍',
+  retry: '改一改再说',
+  transfer: '换个场合说',
 }
 const nextStageLabels = {
-  first: '开始重讲',
-  retry: '进入迁移',
+  first: '改一改再说',
+  retry: '换个场合说',
 }
 const modeLabels = {
   guided: '分步引导',
@@ -67,25 +67,24 @@ function supportEvidence(item, turn) {
 
 export function describeSupport(item, turn) {
   const {hint, example} = supportEvidence(item, turn)
-  const hints = {guided: '显示了自动提示', requested: '主动查看了提示'}
-  const evidence = [hint ? hints[turn.hintKind] || '查看了提示' : '', example ? '查看了词语用例' : ''].filter(Boolean)
-  if (hint === null || example === null) evidence.push('提示情况记录不完整')
+  const hints = {guided: '自动显示了提示', requested: '自己打开了提示'}
+  const evidence = [hint ? hints[turn.hintKind] || '看过提示' : '', example ? '看过词语例句' : ''].filter(Boolean)
+  if (hint === null || example === null) evidence.push('没记下是否看过提示')
   if (turn.stage === 'retry') {
-    const label = hint ? '提示后重讲' : example ? '看过用例后重讲' : hint === false && example === false ? '重讲时未显示额外提示或用例' : ''
-    const feedback = item.turns?.some(turn => turn.stage === 'first' && turn.feedback) ? '重讲前已收到首答反馈' : ''
+    const label = hint ? '看过提示后改写' : example ? '看过例句后改写' : hint === false && example === false ? '改写时没看提示' : ''
+    const feedback = item.turns?.some(turn => turn.stage === 'first' && turn.feedback) ? '改写前看过反馈' : ''
     return [label, ...evidence, feedback].filter(Boolean).join(' · ')
   }
   if (evidence.length) return evidence.join(' · ')
-  return turn.stage === 'transfer' ? '独立作答（本轮未显示提示或用例）' : '本轮未显示提示或用例'
+  return turn.stage === 'transfer' ? '没看提示，自己完成' : '没看提示'
 }
 
 export function describeTransfer(item, phase) {
-  const variant = item.transferVariant === 'parallel' ? '同能力换题'
-    : item.transferKey ? (item.task === 'word' ? '这张词卡的迁移题' : '本场景的迁移题') : ''
+  const variant = item.transferVariant === 'parallel' ? '换了一道同类题' : ''
   const exposure = {
-    unrecorded: phase === 'saved' ? '本机首次保存的迁移作答' : '本机暂无这道迁移题的作答记录',
-    repeated: '本机已保存过这道迁移题的作答',
-    unknown: '已有资料无法确认是否练过这道迁移题',
+    unrecorded: phase === 'saved' ? '第一次做这道题' : '这道题你还没做过',
+    repeated: '这道题以前做过',
+    unknown: '',
   }
   return [variant, exposure[item.transferExposure] || exposure.unknown].filter(Boolean).join(' · ')
 }
@@ -182,25 +181,25 @@ export function openStudio({
     if (stage === 'first') return selected?.challenge || scene.opening
     if (stage === 'transfer') return state.turns.find(turn => turn.stage === 'retry')?.next || selected?.transfer || scene.transfer
     const fallback = selected?.probe || (state.task === 'scene' && scene.probe)
-      || '请沿用原来的情境，挑一处你想说得更清楚的地方，再讲一遍。'
+      || '还是刚才的情境，挑一处你想说得更清楚的地方，再说一遍。'
     return state.turns[0]?.next || fallback
   }
 
   function hintForStage() {
     if (state.stage === 'first') {
       const selected = practiceTerm()
-      if (selected?.challenge) return selected.focus || `用「${selected.word}」的意思想一想，对方此刻最需要听懂什么。`
+      if (selected?.challenge) return selected.focus || `想想「${selected.word}」是什么意思，再想想对方这会儿最想听到什么。`
       return scene.focus || scene.goal
     }
-    if (state.stage === 'retry') return '通读你上一版的原话，选一句最值得修改的话。'
-    return '想一想这位新听众首先需要知道什么。'
+    if (state.stage === 'retry') return '先看反馈里指出的那一处，就从那一句改起。'
+    return '先想想：在这个新场合里，对方最想先听到什么？'
   }
 
   function objectiveCard({ preparation = false } = {}) {
     const criterion = state.objectiveCriterion || (preparation ? practiceTerm()?.focus || scene.goal : '')
     if (!criterion) return ''
     return `<div class="coach-objective"${preparation ? ' aria-live="polite"' : ''}>
-      <p class="coach-objective-label">${icon('compass', 15)} ${state.objectiveLabel ? `本轮练习 · ${markup(state.objectiveLabel)}` : '本轮表达目标'}</p>
+      <p class="coach-objective-label">${icon('compass', 15)} ${state.objectiveLabel ? `这一轮练：${markup(state.objectiveLabel)}` : '这一轮的目标'}</p>
       <p class="coach-objective-criterion" id="coach-active-criterion">${markup(criterion)}</p>
     </div>`
   }
@@ -305,7 +304,7 @@ export function openStudio({
         </section>
         <aside class="coach-panel coach-prep-context" aria-labelledby="coach-setting-heading">
           <div class="coach-inline-icon" aria-hidden="true">${icon(selected ? 'book' : 'compass', 22)}</div>
-          <h2 id="coach-setting-heading">${selected ? '词卡微情境' : '场景设定'}</h2>
+          <h2 id="coach-setting-heading">${selected ? '词语小场景' : '情境'}</h2>
           <p>${markup(selected ? promptFor('first') : scene.setting || scene.description)}</p>
           ${objectiveCard({ preparation: true })}
           <ol class="coach-prep-steps">
@@ -359,10 +358,10 @@ export function openStudio({
     const isTransfer = state.stage === 'transfer'
     const contextLabel = {
       first: currentTerm?.challenge
-        ? `${icon('book', 17)} 词卡微情境 <strong>${markup(currentTerm.word)}</strong>`
-        : `${icon('message', 17)} 模拟听众 <strong>${markup(scene.listener)}</strong>`,
-      retry: `${icon('refresh', 17)} 修改自己的表达`,
-      transfer: `${icon('compass', 17)} 迁移情境`,
+        ? `${icon('book', 17)} 词语小场景 <strong>${markup(currentTerm.word)}</strong>`
+        : `${icon('message', 17)} 你在跟 <strong>${markup(scene.listener)}</strong>`,
+      retry: `${icon('refresh', 17)} 改一改刚才的话`,
+      transfer: `${icon('compass', 17)} 换个场合`,
     }
     const showHint = state.hints?.includes(state.stage)
     const showExample = state.examples?.includes(state.stage)
@@ -378,19 +377,19 @@ export function openStudio({
         ${rulesMarkup()}
         ${isRetry ? `
           <details class="coach-disclosure">
-            <summary>查看原题</summary>
+            <summary>再看一眼题目</summary>
             ${state.task === 'scene' && scene.setting ? `<p>${markup(scene.setting)}</p>` : ''}
             <p>${markup(promptFor('first'))}</p>
           </details>
           <details class="coach-disclosure">
-            <summary>查看上一版原话</summary>
+            <summary>看看我上一遍怎么说的</summary>
             <p>${markup(state.turns[0]?.answer)}</p>
           </details>` : ''}
-        ${showHint && hint ? `<p class="coach-hint" id="coach-revealed" tabindex="-1">${icon('bulb', 17)} <span><strong>${state.hintKinds[state.stage] === 'requested' ? '你请求的提示' : '教练提示'}</strong><br>${markup(hint)}</span></p>` : ''}
-        ${showExample && example ? `<p class="coach-hint" id="coach-example" tabindex="-1"><span><strong>词语用例</strong><br>${markup(example)}</span></p>` : ''}
+        ${showHint && hint ? `<p class="coach-hint" id="coach-revealed" tabindex="-1">${icon('bulb', 17)} <span><strong>${state.hintKinds[state.stage] === 'requested' ? '提示' : '教练提示'}</strong><br>${markup(hint)}</span></p>` : ''}
+        ${showExample && example ? `<p class="coach-hint" id="coach-example" tabindex="-1"><span><strong>词语例句</strong><br>${markup(example)}</span></p>` : ''}
         ${hint || example ? `<div class="coach-task-tools">
           ${hint && !showHint ? `<button type="button" class="coach-text-button" data-action="hint" ${request ? 'disabled' : ''}>${icon('bulb', 16)} 给我一个提示</button>` : ''}
-          ${example && !showExample ? `<button type="button" class="coach-text-button" data-action="example" ${request ? 'disabled' : ''}>${icon('book', 16)} 查看词语用例</button>` : ''}
+          ${example && !showExample ? `<button type="button" class="coach-text-button" data-action="example" ${request ? 'disabled' : ''}>${icon('book', 16)} 看看词语例句</button>` : ''}
         </div>` : ''}
       </article>`
   }
@@ -406,7 +405,7 @@ export function openStudio({
         <textarea id="coach-answer-text" name="answer" required maxlength="4000" rows="7" ${request ? 'readonly' : ''}
           ${validationError ? 'aria-invalid="true"' : ''}
           aria-describedby="${answerDescription()}"
-          placeholder="用自己的话说。可以先写最想让听者明白的一句。">${markup(state.answer)}</textarea>
+          placeholder="用自己的话说，就像当面说给对方听。可以先写你最想让对方记住的那一句。">${markup(state.answer)}</textarea>
         ${error ? `<p class="coach-error" id="coach-answer-error" role="alert" tabindex="-1">${markup(error)}</p>` : ''}
         <div class="coach-answer-footer">
           <span class="coach-answer-note">${request ? '已保留你的表达。' : '暂停后可继续这次练习。'}</span>
@@ -445,8 +444,8 @@ export function openStudio({
       ${feedbackCard(state.turns.at(-1))}
       <section class="coach-panel coach-next" aria-labelledby="coach-next-heading">
         <div>
-          <h2 id="coach-next-heading">${nextStage === 'transfer' ? '下一轮 · 换个情境' : '下一步 · 重讲'}</h2>
-          <p>${nextStage === 'transfer' ? '进入后查看迁移题，提示可按需开启。' : markup(promptFor(nextStage))}</p>
+          <h2 id="coach-next-heading">${nextStage === 'transfer' ? '下一步：换个场合说' : '下一步：改一改再说'}</h2>
+          <p>${nextStage === 'transfer' ? '换一个人、一件事，看看刚才练的说法还用不用得上。' : markup(promptFor(nextStage))}</p>
           ${objectiveCard()}
         </div>
         <button class="coach-primary" type="button" data-action="next">${markup(nextStageLabels[state.stage])}
@@ -457,11 +456,11 @@ export function openStudio({
 
   function completion() {
     const complete = state.turns.length === stages.length
-    const labels = {first: '首答', retry: '重讲', transfer: '换境迁移'}
+    const labels = {first: '第一遍', retry: '改写后', transfer: '换个场合'}
     return `
       ${feedbackCard(state.turns.at(-1))}
       <section class="coach-panel coach-summary" aria-labelledby="coach-summary-heading">
-        <h2 id="coach-summary-heading">本次作答复盘</h2>
+        <h2 id="coach-summary-heading">回头看看这三遍</h2>
         ${objectiveCard()}
         ${trajectoryMarkup(state.turns, {hintStages: state.hints ?? []})}
         ${state.turns.length ? `<div class="coach-samples">${state.turns.map(turn => `<section class="coach-sample coach-sample-${markup(turn.stage)}">

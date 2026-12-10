@@ -31,6 +31,11 @@ class ObjectivesTests(unittest.TestCase):
         self.assertEqual(prompt.count("？") + prompt.count("?"), 1)
         self.assertTrue(prompt.endswith("？"))
 
+    def assert_passage_task(self, prompt):
+        # Plain situation, then one request for a few connected sentences.
+        self.assertLessEqual(prompt.count("？") + prompt.count("?"), 1)
+        self.assertRegex(prompt, r"[两三四五]+句话")
+
     def test_all_objectives_have_distinct_parallel_exercises(self):
         self.assertEqual(set(self.curriculum), {"objectives", "scenes"})
         self.assertEqual(set(self.objectives), OBJECTIVE_IDS)
@@ -51,7 +56,7 @@ class ObjectivesTests(unittest.TestCase):
                 self.assertEqual(set(parallel), {"prompt", "example"})
                 self.assert_text(parallel["prompt"])
                 self.assert_text(parallel["example"])
-                self.assert_one_question(parallel["prompt"])
+                self.assert_passage_task(parallel["prompt"])
                 self.assertNotIn(parallel["prompt"], base_prompts)
                 self.assertNotIn(parallel["example"], parallel["prompt"])
                 parallel_prompts.add(parallel["prompt"])
@@ -66,9 +71,10 @@ class ObjectivesTests(unittest.TestCase):
             with self.subTest(scene=scene_id):
                 self.assertEqual(set(lesson), {"objective", "example"})
                 self.assertIn(lesson["objective"], self.objectives)
-                self.assert_one_question(self.catalog_scenes[scene_id]["transfer"])
+                self.assert_passage_task(self.catalog_scenes[scene_id]["transfer"])
                 self.assert_text(lesson["example"])
-                self.assertLessEqual(len(lesson["example"]), 100)
+                # A model answer is a short connected passage someone could actually say.
+                self.assertLessEqual(len(lesson["example"]), 200)
                 used_objectives.add(lesson["objective"])
         self.assertEqual(used_objectives, OBJECTIVE_IDS)
 
