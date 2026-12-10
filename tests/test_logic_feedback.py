@@ -134,7 +134,7 @@ class OfflineDiagnosisTest(unittest.TestCase):
         self.assertIn("天晴", result["quote"])
         self.assertIn("具体的可能原因", result["feedback"])
         self.assertNotIn("邮件", result["feedback"])
-        self.assertIn("示范（不计入独立样本）", result["feedback"])
+        self.assertIn("参考说法（教练示范，不算你的成绩）", result["feedback"])
         self.assertEqual(result["next"], "本轮完成。")
         off_topic = feedback("causality", "邮件点击上升，入口也变了。", transfer=True)
         self.assertIn("还不能确认", off_topic["feedback"])
@@ -160,7 +160,7 @@ class OfflineDiagnosisTest(unittest.TestCase):
         social = feedback("family", answer, transfer=True, previous=old, teacher="lin")
         self.assertIn("提醒", social["quote"])
         self.assertNotRegex(social["feedback"], "判断依据|可能原因|反例")
-        self.assertIn("独立样本", social["feedback"])
+        self.assertIn("不算你的成绩", social["feedback"])
 
     def test_social_retry_checks_whether_a_concern_was_actually_picked_up(self):
         old = "别想太多。"

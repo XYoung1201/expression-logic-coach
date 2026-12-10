@@ -106,7 +106,7 @@ class TrainingPipelineTest(unittest.TestCase):
         result, requests = self.remote([reply], stage="transfer")
         self.assertEqual(result["source"], "openai")
         self.assertIn("referenceExample", requests[0][1]["context"])
-        self.assertIn("示范（不计入独立样本）", result["feedback"])
+        self.assertIn("参考说法（教练示范，不算你的成绩）", result["feedback"])
         self.assertIn(reply["example"], result["feedback"])
         self.assertEqual(result["next"], "本轮完成。")
         history = practice("transfer")["history"]

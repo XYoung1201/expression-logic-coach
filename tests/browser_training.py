@@ -26,7 +26,7 @@ def fixture_coach(route):
         migration = {"prompt": catalog[scene]["transfer"], "example": curriculum["scenes"][scene]["example"]}
     stage = attempt["stage"]
     step = {"first": "请重讲一遍，说明你观察到了什么。", "retry": migration["prompt"], "transfer": "本轮完成。"}
-    feedback = "请对照本轮目标。" if stage != "transfer" else "示范（不计入独立样本）" + migration["example"]
+    feedback = "请对照本轮目标。" if stage != "transfer" else "参考说法（教练示范，不算你的成绩）" + migration["example"]
     route.fulfill(json={"quote": attempt["answer"], "source": "local", "feedback": feedback, "next": step[stage]})
 
 

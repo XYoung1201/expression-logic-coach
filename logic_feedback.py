@@ -386,26 +386,26 @@ def coach_logic(exercise, lesson):
     if exercise.stage == "retry":
         prior = exercise.history[0]["answer"]
         original = analyse(exercise, lesson, prior, initial=True)
-        feedback = f"{exercise.teacher['name']}：首答说「{original.quote}」，重讲说「{quote}」。"
+        feedback = f"{exercise.teacher['name']}：第一遍你说「{original.quote}」，这一遍改成了「{quote}」。"
         feedback += comparison(original, result, prior == exercise.answer)
         return {"quote": quote, "feedback": feedback, "next": exercise.transfer_prompt, "verdict": result.kind}
 
     feedback = voice + result.observation
     if exercise.shown_transfer_prompt == lesson.transfer_prompt and lesson.transfer_example:
         detail = {
-            "causal": "把两段话放在一起，看各自凭什么区分原先的解释与另一种可能。",
-            "scope": "对照两段话里的人、地点或时段，看各自的结论覆盖到哪里。",
-            "definition": "把同一个例子代进两段话，看看各自给了哪条能用的判断条件。",
-            "evidence": "对照两种说法，看听众能回到哪条记录、哪位当事人或哪项亲自做过的事核实。",
-            "choice": "把两段话放在一起，听听各自把哪个目标放在前面，又留下什么代价。",
-            "action": "把示范中的请求或安排单独读出来，对照你这句给听者留下的下一步。",
-            "mechanism": "对照两段话的中间一步，看看听众能不能顺着它讲到最后看到的结果。",
-            "narrative": "听听两种讲法各留下了哪一处转折或细节，试着顺着它复述结局。",
-            "listening": "听听两种说法最后停在哪里，想想对方下一句可以接什么。",
+            "causal": "对照一下：两段话各自有没有说出另一个可能的原因，又打算怎么分清。",
+            "scope": "对照一下：两段话的结论各自说到了哪些人、哪段时间，有没有说过头。",
+            "definition": "对照一下：拿同一个例子去套，两段话各自给出的标准用不用得上。",
+            "evidence": "对照一下：两段话里，每个说法是谁说的、从哪来的，对方能不能去核实。",
+            "choice": "对照一下：两段话各自最看重什么，又说没说清放弃了什么。",
+            "action": "对照一下：听完两段话，对方各自知不知道接下来谁做什么、什么时候做。",
+            "mechanism": "对照一下：两段话中间的每一步有没有讲到，对方能不能顺着讲到结果。",
+            "narrative": "对照一下：两种讲法各留下了哪个转折，听的人能不能顺着它明白结局。",
+            "listening": "对照一下：两段话说完，对方各自好不好接下一句。",
         }.get(lesson.objective, lesson.criterion)
-        feedback += f"\n\n示范（不计入独立样本）\n{lesson.transfer_example}\n{detail}"
+        feedback += f"\n\n参考说法（教练示范，不算你的成绩）\n{lesson.transfer_example}\n{detail}"
     else:
         # Older sessions may have a different transfer prompt. Reuse only the
         # learner's own line, including its qualifications, for a spoken opening.
-        feedback += f"\n\n示范（不计入独立样本）\n可从你自己的「{quote}」开口，先把这层意思说给眼前的听者。"
+        feedback += f"\n\n参考说法（教练示范，不算你的成绩）\n可以就从你自己的「{quote}」开口，把这个意思说给眼前的人听。"
     return {"quote": quote, "feedback": feedback, "next": "本轮完成。", "verdict": result.kind}

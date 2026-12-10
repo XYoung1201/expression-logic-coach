@@ -111,7 +111,7 @@ export async function renderSettings({root, settings, icon, onChange, onExplore}
     <div class="pref-settings-layout">
       <section class="pref-panel pref-model-panel" aria-labelledby="pref-provider-title">
         <header class="pref-panel-heading"><div><h2 id="pref-provider-title">反馈模型</h2>
-          <p>在线模型按「首答、重讲、换境迁移、收束示范」带练，并像真实听者那样回应你的原话。本地教练不联网，开箱即用。</p></div>
+          <p>在线模型陪你走完「先说一遍、改一改再说、换个场合说」三步，并像真实听者那样回应你的原话。本地教练不联网，开箱即用。</p></div>
           <button type="button" class="pref-refresh">${icon('refresh', 17)}刷新配置</button>
         </header>
         <div class="pref-provider-message" role="status"></div>
