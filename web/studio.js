@@ -54,13 +54,48 @@ function escapeHtml(value) {
   })[character])
 }
 
+function supportEvidence(item, turn) {
+  return Object.fromEntries(['hint', 'example'].map(kind => {
+    const stagesWithSupport = item[`${kind}s`]
+    const known = item.supportKnown?.[kind] ?? Array.isArray(stagesWithSupport)
+    const shown = stagesWithSupport?.includes(turn.stage) ?? false
+    return [kind, turn.support?.[kind] ?? (shown || known || item.trackedStages?.includes(turn.stage) ? shown : null)]
+  }))
+}
+
+export function describeSupport(item, turn) {
+  const {hint, example} = supportEvidence(item, turn)
+  const hints = {guided: '显示了自动提示', requested: '主动查看了提示'}
+  const evidence = [hint ? hints[turn.hintKind] || '查看了提示' : '', example ? '查看了词语用例' : ''].filter(Boolean)
+  if (hint === null || example === null) evidence.push('提示情况记录不完整')
+  if (turn.stage === 'retry') {
+    const label = hint ? '提示后重讲' : example ? '看过用例后重讲' : hint === false && example === false ? '重讲时未显示额外提示或用例' : ''
+    const feedback = item.turns?.some(turn => turn.stage === 'first' && turn.feedback) ? '重讲前已收到首答反馈' : ''
+    return [label, ...evidence, feedback].filter(Boolean).join(' · ')
+  }
+  if (evidence.length) return evidence.join(' · ')
+  return turn.stage === 'transfer' ? '独立作答（本轮未显示提示或用例）' : '本轮未显示提示或用例'
+}
+
+export function describeTransfer(item, phase) {
+  const variant = item.transferVariant === 'parallel' ? '同能力换题'
+    : item.transferKey ? (item.task === 'word' ? '这张词卡的迁移题' : '本场景的迁移题') : ''
+  const exposure = {
+    unrecorded: phase === 'saved' ? '本机首次保存的迁移作答' : '本机暂无这道迁移题的作答记录',
+    repeated: '本机已保存过这道迁移题的作答',
+    unknown: '已有资料无法确认是否练过这道迁移题',
+  }
+  return [variant, exposure[item.transferExposure] || exposure.unknown].filter(Boolean).join(' · ')
+}
+
 function restoreDraft(draft, scene, teachers, settings) {
   const terms = scene.terms ?? []
   const fallbackTeacher = teachers.find(teacher => teacher.id === settings.teacherId) ?? teachers[0]
   const sameScene = draft?.sceneId === scene.id ? draft : {}
   const term = terms.find(item => item.word === sameScene.word) ?? terms[0]
   const teacher = teachers.find(item => item.id === sameScene.teacherId) ?? fallbackTeacher
-  const valid = sameScene.word === (term?.word ?? '') && sameScene.teacherId === teacher?.id
+  const hasWord = sameScene.word === (term?.word ?? '') || (sameScene.task === 'scene' && !sameScene.word)
+  const valid = hasWord && sameScene.teacherId === teacher?.id
   const turns = valid && Array.isArray(sameScene.turns) ? sameScene.turns.slice(0, stages.length) : []
   const phase = valid && ['compose', 'review', 'done'].includes(sameScene.phase) ? sameScene.phase : 'prepare'
   return {
@@ -72,14 +107,23 @@ function restoreDraft(draft, scene, teachers, settings) {
     phase,
     turns,
     answer: valid && typeof sameScene.answer === 'string' ? sameScene.answer : '',
-    hints: valid && Array.isArray(sameScene.hints) ? sameScene.hints : [],
-    examples: valid && Array.isArray(sameScene.examples) ? sameScene.examples : [],
+    hints: valid && Array.isArray(sameScene.hints) ? [...sameScene.hints] : null,
+    examples: valid && Array.isArray(sameScene.examples) ? [...sameScene.examples] : null,
+    hintKinds: valid ? {...sameScene.hintKinds} : {},
+    trackedStages: valid && Array.isArray(sameScene.trackedStages) ? [...sameScene.trackedStages] : [],
+    supportKnown: valid ? (sameScene.supportKnown ?? {hint: Array.isArray(sameScene.hints), example: Array.isArray(sameScene.examples)}) : {},
+    objectiveId: valid && typeof sameScene.objectiveId === 'string' ? sameScene.objectiveId : '',
+    objectiveLabel: valid && typeof sameScene.objectiveLabel === 'string' ? sameScene.objectiveLabel : '',
+    objectiveCriterion: valid && typeof sameScene.objectiveCriterion === 'string' ? sameScene.objectiveCriterion : '',
+    transferVariant: valid && sameScene.transferVariant === 'parallel' && sameScene.task === 'scene' ? 'parallel' : 'base',
+    transferKey: valid && typeof sameScene.transferKey === 'string' ? sameScene.transferKey : '',
+    transferExposure: valid && ['unrecorded', 'repeated', 'unknown'].includes(sameScene.transferExposure) ? sameScene.transferExposure : 'unknown',
   }
 }
 
 export function openStudio({
   root, scene, teachers, settings, onExit, onFinish, artwork, portrait, icon,
-  termArtwork, saveDraft, initialDraft,
+  termArtwork, saveDraft, initialDraft, preferredTrack, objectiveFor, transferContext, onPracticeObjective,
 }) {
   const terms = scene.terms ?? []
   const state = restoreDraft(initialDraft, scene, teachers, settings)
@@ -94,17 +138,47 @@ export function openStudio({
   const term = () => terms.find(item => item.word === state.word)
   const practiceTerm = () => state.task === 'word' ? term() : null
   const teacher = () => teachers.find(item => item.id === state.teacherId)
+  const transferSubmitted = () => state.turns.some(turn => turn.stage === 'transfer')
   const remember = () => saveDraft?.({
     ...state,
+    transferSeen: transferSubmitted(),
     turns: [...state.turns],
-    hints: [...state.hints],
-    examples: [...state.examples],
+    hints: state.hints ? [...state.hints] : null,
+    examples: state.examples ? [...state.examples] : null,
+    hintKinds: {...state.hintKinds},
+    trackedStages: [...state.trackedStages],
   })
+
+  function setLearningTarget({ preserveTransfer = false } = {}) {
+    const word = practiceTerm()?.word ?? ''
+    const objective = objectiveFor?.(word)
+    if (!preserveTransfer || (!state.objectiveId && objective)) {
+      state.objectiveId = objective?.id ?? ''
+      state.objectiveLabel = objective?.label ?? ''
+      state.objectiveCriterion = objective?.criterion ?? ''
+    }
+    if (!preserveTransfer) Object.assign(state, transferContext?.(word, objective))
+  }
+
+  if (state.phase === 'prepare') {
+    if (preferredTrack) {
+      state.task = preferredTrack.task
+      if (preferredTrack.word) state.word = preferredTrack.word
+    }
+    setLearningTarget()
+    state.hints = []
+    state.examples = []
+    state.hintKinds = {}
+    state.trackedStages = []
+    state.supportKnown = {hint: true, example: true}
+  } else {
+    setLearningTarget({ preserveTransfer: true })
+  }
 
   function promptFor(stage) {
     const selected = practiceTerm()
     if (stage === 'first') return selected?.challenge || scene.opening
-    if (stage === 'transfer') return selected?.transfer || state.turns[1]?.next || scene.transfer
+    if (stage === 'transfer') return state.turns.find(turn => turn.stage === 'retry')?.next || selected?.transfer || scene.transfer
     const fallback = selected?.probe || (state.task === 'scene' && scene.probe)
       || '请沿用原来的情境，挑一处你想说得更清楚的地方，再讲一遍。'
     return state.turns[0]?.next || fallback
@@ -118,6 +192,15 @@ export function openStudio({
     }
     if (state.stage === 'retry') return '通读你上一版的原话，选一句最值得修改的话。'
     return '想一想这位新听众首先需要知道什么。'
+  }
+
+  function objectiveCard({ preparation = false } = {}) {
+    const criterion = state.objectiveCriterion || (preparation ? practiceTerm()?.focus || scene.goal : '')
+    if (!criterion) return ''
+    return `<div class="coach-objective"${preparation ? ' aria-live="polite"' : ''}>
+      <p class="coach-objective-label">${icon('compass', 15)} ${state.objectiveLabel ? `本轮练习 · ${markup(state.objectiveLabel)}` : '本轮表达目标'}</p>
+      <p class="coach-objective-criterion" id="coach-active-criterion">${markup(criterion)}</p>
+    </div>`
   }
 
   function toolbar(prepare = false) {
@@ -198,7 +281,6 @@ export function openStudio({
           <p class="coach-brief-description">${markup(scene.description)}</p>
           <dl class="coach-brief-data">
             <div><dt>${icon('users', 18)} 模拟听众</dt><dd>${markup(scene.listener)}</dd></div>
-            <div><dt>${icon('compass', 18)} 表达目标</dt><dd>${markup(scene.goal)}</dd></div>
           </dl>
         </div>
         <div class="coach-brief-art" data-scene-art aria-hidden="true"></div>
@@ -223,6 +305,7 @@ export function openStudio({
           <div class="coach-inline-icon" aria-hidden="true">${icon(selected ? 'book' : 'compass', 22)}</div>
           <h2 id="coach-setting-heading">${selected ? '词卡微情境' : '场景设定'}</h2>
           <p>${markup(selected ? promptFor('first') : scene.setting || scene.description)}</p>
+          ${objectiveCard({ preparation: true })}
           <ol class="coach-prep-steps">
             ${stages.map(stage => `<li>${markup(stageTitles[stage])}</li>`).join('')}
           </ol>
@@ -271,6 +354,7 @@ export function openStudio({
     const currentTerm = practiceTerm()
     const isSceneOpening = state.stage === 'first' && state.task === 'scene'
     const isRetry = state.stage === 'retry'
+    const isTransfer = state.stage === 'transfer'
     const contextLabel = {
       first: currentTerm?.challenge
         ? `${icon('book', 17)} 词卡微情境 <strong>${markup(currentTerm.word)}</strong>`
@@ -278,14 +362,17 @@ export function openStudio({
       retry: `${icon('refresh', 17)} 修改自己的表达`,
       transfer: `${icon('compass', 17)} 迁移情境`,
     }
-    const hint = settings.mode === 'open' ? '' : hintForStage()
-    const showHint = state.hints.includes(state.stage)
-    const showExample = state.examples.includes(state.stage)
+    const showHint = state.hints?.includes(state.stage)
+    const showExample = state.examples?.includes(state.stage)
+    const hint = settings.mode !== 'open' || isTransfer || showHint ? hintForStage() : ''
+    const example = !isTransfer || showExample ? currentTerm?.example : ''
     return `
       <article class="coach-panel coach-task">
         <div class="coach-listener">${contextLabel[state.stage]}</div>
+        ${isTransfer ? `<p class="coach-transfer-context">${markup(describeTransfer(state))}</p>` : ''}
         ${isSceneOpening && scene.setting ? `<p class="coach-task-context" id="coach-task-context">${markup(scene.setting)}</p>` : ''}
         <p class="coach-task-prompt" id="coach-task-prompt">${markup(promptFor(state.stage))}</p>
+        ${objectiveCard()}
         ${isRetry ? `
           <details class="coach-disclosure">
             <summary>查看原题</summary>
@@ -296,11 +383,11 @@ export function openStudio({
             <summary>查看上一版原话</summary>
             <p>${markup(state.turns[0]?.answer)}</p>
           </details>` : ''}
-        ${showHint && hint ? `<p class="coach-hint" id="coach-revealed" tabindex="-1">${icon('bulb', 17)} <span>${markup(hint)}</span></p>` : ''}
-        ${showExample ? `<p class="coach-hint" id="coach-example" tabindex="-1"><span><strong>词语用例</strong><br>${markup(currentTerm?.example)}</span></p>` : ''}
-        ${hint || currentTerm?.example ? `<div class="coach-task-tools">
+        ${showHint && hint ? `<p class="coach-hint" id="coach-revealed" tabindex="-1">${icon('bulb', 17)} <span><strong>${state.hintKinds[state.stage] === 'requested' ? '你请求的提示' : '教练提示'}</strong><br>${markup(hint)}</span></p>` : ''}
+        ${showExample && example ? `<p class="coach-hint" id="coach-example" tabindex="-1"><span><strong>词语用例</strong><br>${markup(example)}</span></p>` : ''}
+        ${hint || example ? `<div class="coach-task-tools">
           ${hint && !showHint ? `<button type="button" class="coach-text-button" data-action="hint" ${request ? 'disabled' : ''}>${icon('bulb', 16)} 给我一个提示</button>` : ''}
-          ${currentTerm?.example && !showExample ? `<button type="button" class="coach-text-button" data-action="example" ${request ? 'disabled' : ''}>${icon('book', 16)} 查看词语用例</button>` : ''}
+          ${example && !showExample ? `<button type="button" class="coach-text-button" data-action="example" ${request ? 'disabled' : ''}>${icon('book', 16)} 查看词语用例</button>` : ''}
         </div>` : ''}
       </article>`
   }
@@ -353,8 +440,9 @@ export function openStudio({
       ${feedbackCard(state.turns.at(-1))}
       <section class="coach-panel coach-next" aria-labelledby="coach-next-heading">
         <div>
-          <h2 id="coach-next-heading">下一步</h2>
-          <p>${markup(promptFor(nextStage))}</p>
+          <h2 id="coach-next-heading">${nextStage === 'transfer' ? '下一轮 · 换个情境' : '下一步 · 重讲'}</h2>
+          <p>${nextStage === 'transfer' ? '进入后查看迁移题，提示可按需开启。' : markup(promptFor(nextStage))}</p>
+          ${objectiveCard()}
         </div>
         <button class="coach-primary" type="button" data-action="next">${markup(nextStageLabels[state.stage])}
           ${icon('arrow-right', 17)}
@@ -364,21 +452,22 @@ export function openStudio({
 
   function completion() {
     const complete = state.turns.length === stages.length
-    const currentTerm = practiceTerm()
+    const labels = {first: '首答', retry: '重讲', transfer: '换境迁移'}
     return `
       ${feedbackCard(state.turns.at(-1))}
       <section class="coach-panel coach-summary" aria-labelledby="coach-summary-heading">
-        <h2 id="coach-summary-heading">本次表达</h2>
-        ${state.turns.length ? state.turns.map(turn => `<details class="coach-disclosure">
-          <summary>${markup(stageTitles[turn.stage])}${state.hints.includes(turn.stage) ? ' · 使用提示' : ''}${state.examples.includes(turn.stage) ? ' · 查看用例' : ''}</summary>
-          <p>${markup(turn.answer)}</p>
-        </details>`).join('') : '<p>这次练习还没有提交表达。</p>'}
-        ${state.turns.length && currentTerm?.example ? `<details class="coach-disclosure">
-          <summary>查看词语用例</summary>
-          <p>${markup(currentTerm.example)}</p>
-        </details>` : ''}
+        <h2 id="coach-summary-heading">本次作答复盘</h2>
+        ${objectiveCard()}
+        ${state.turns.length ? `<div class="coach-samples">${state.turns.map(turn => `<section class="coach-sample coach-sample-${markup(turn.stage)}">
+          <h3>${markup(labels[turn.stage])}</h3>
+          ${turn.stage === 'transfer' ? `<p class="coach-transfer-context">${markup(describeTransfer(state))}</p>` : ''}
+          ${turn.stage === 'transfer' && turn.prompt ? `<p class="coach-sample-prompt">${markup(turn.prompt)}</p>` : ''}
+          <blockquote>${markup(turn.answer)}</blockquote>
+          <p class="coach-sample-support">${markup(describeSupport(state, turn))}</p>
+        </section>`).join('')}</div>` : '<p>这次练习还没有提交表达。</p>'}
         ${error ? `<p class="coach-error" role="alert" tabindex="-1">${markup(error)}</p>` : ''}
         <div class="coach-summary-actions">
+          ${state.objectiveId && objectiveFor?.(practiceTerm()?.word)?.id === state.objectiveId ? `<button class="coach-text-button coach-follow-up" type="button" data-action="same-objective" ${saving ? 'disabled' : ''}>找同目标的练习 ${icon('arrow-right', 16)}</button>` : ''}
           <button class="coach-secondary" type="button" data-action="leave" ${saving ? 'disabled' : ''}>不保存并返回</button>
           ${state.turns.length ? `<button class="coach-primary" type="button" data-action="save" ${saving ? 'disabled' : ''}>
             ${saving ? '正在保存' : complete ? '保存并返回' : '保存已提交表达'} ${icon('bookmark', 17)}
@@ -433,7 +522,7 @@ export function openStudio({
 
   function answerDescription() {
     const setting = state.stage === 'first' && state.task === 'scene' && scene.setting
-    return `${setting ? 'coach-task-context ' : ''}coach-task-prompt${validationError ? ' coach-answer-error' : ''}`
+    return `${setting ? 'coach-task-context ' : ''}coach-task-prompt${state.objectiveCriterion ? ' coach-active-criterion' : ''}${validationError ? ' coach-answer-error' : ''}`
   }
 
   function render(focusSelector = 'h1') {
@@ -449,10 +538,15 @@ export function openStudio({
   }
 
   function enterStage(stage) {
+    if (state.phase === 'prepare') setLearningTarget()
     state.stage = stage
     state.phase = 'compose'
     state.answer = ''
-    if (settings.mode === 'guided' && hintForStage() && !state.hints.includes(stage)) state.hints.push(stage)
+    state.trackedStages.push(stage)
+    if (stage !== 'transfer' && settings.mode === 'guided' && hintForStage()) {
+      state.hints = [...(state.hints ?? []), stage]
+      state.hintKinds[stage] = 'guided'
+    }
     error = ''
     validationError = false
     remember()
@@ -492,8 +586,16 @@ export function openStudio({
         turns: state.turns,
         hints: state.hints,
         examples: state.examples,
+        supportKnown: state.supportKnown,
         complete: state.turns.length === stages.length,
         mode: settings.mode,
+        objectiveId: state.objectiveId,
+        objectiveLabel: state.objectiveLabel,
+        objectiveCriterion: state.objectiveCriterion,
+        transferVariant: state.transferVariant,
+        transferKey: state.transferKey || undefined,
+        transferSeen: transferSubmitted(),
+        transferExposure: state.transferExposure,
       })
       saveDraft?.(null)
       if (!disposed) {
@@ -523,11 +625,17 @@ export function openStudio({
     const controller = new AbortController()
     request = controller
     const { stage, task, word, teacherId } = state
+    const knownSupport = turn => {
+      const evidence = supportEvidence(state, turn)
+      return evidence.hint === null || evidence.example === null ? undefined : evidence
+    }
+    const support = knownSupport({stage})
     const history = state.turns.map(turn => ({
       stage: turn.stage,
       answer: turn.answer,
       feedback: turn.feedback.slice(0, 1500),
       ...(turn.next ? {next: turn.next.slice(0, 1200)} : {}),
+      support: knownSupport(turn),
     }))
     remember()
     render('[role="status"]')
@@ -539,20 +647,23 @@ export function openStudio({
         signal: controller.signal,
         body: JSON.stringify({
           sceneId: scene.id, teacherId, task, word, stage, answer, history,
-          provider: settings.provider, mode: settings.mode,
+          provider: settings.provider, mode: settings.mode, transferVariant: state.transferVariant, support,
         }),
       })
       if (!response.ok) throw new Error('Coach response failed')
       const data = await response.json()
-      if (typeof data.feedback !== 'string' || !data.feedback.trim() || typeof data.source !== 'string' || !data.source.trim()) {
+      const next = typeof data.next === 'string' ? data.next.trim() : ''
+      if (typeof data.feedback !== 'string' || !data.feedback.trim() || typeof data.source !== 'string' || !data.source.trim()
+          || (stage === 'retry' && state.transferKey && !next)) {
         throw new Error('Coach response incomplete')
       }
       if (disposed || request !== controller) return
       state.turns.push({
-        stage, answer, feedback: data.feedback, source: data.source,
+        stage, answer, feedback: data.feedback, source: data.source, prompt: promptFor(stage), support,
+        hintKind: state.hintKinds[stage],
         quote: typeof data.quote === 'string' && answer.includes(data.quote) ? data.quote : '',
         fallback: typeof data.fallback === 'string' ? data.fallback : '',
-        next: typeof data.next === 'string' ? data.next.trim() : '',
+        next,
       })
       state.answer = ''
       state.phase = stage === 'transfer' ? 'done' : 'review'
@@ -581,12 +692,13 @@ export function openStudio({
         enterStage('first')
         break
       case 'hint':
-        state.hints.push(state.stage)
+        state.hints = [...(state.hints ?? []), state.stage]
+        state.hintKinds[state.stage] = 'requested'
         remember()
         render('#coach-revealed')
         break
       case 'example':
-        state.examples.push(state.stage)
+        state.examples = [...(state.examples ?? []), state.stage]
         remember()
         render('#coach-example')
         break
@@ -602,6 +714,10 @@ export function openStudio({
       case 'save':
         finish()
         break
+      case 'same-objective':
+        remember()
+        onPracticeObjective?.(state.objectiveId)
+        break
     }
   }
 
@@ -610,10 +726,12 @@ export function openStudio({
     if (input.name === 'coach-teacher') state.teacherId = input.value
     else if (input.name === 'coach-task') {
       state.task = input.value
+      setLearningTarget()
       render(`#${input.id}`)
     } else if (input.name === 'coach-word') {
       state.word = input.value
       state.task = 'word'
+      setLearningTarget()
       render(`#${input.id}`)
     } else return
     remember()

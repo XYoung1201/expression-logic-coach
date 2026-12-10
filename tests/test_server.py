@@ -324,9 +324,9 @@ class ProviderTest(unittest.TestCase):
         sent = []
         outputs = iter([
             {"quote": "还有三份材料没收到", "feedback": "重讲增加了缺少材料的数量。",
-             "next": CATALOG["scenes"][0]["transfer"]},
-            {"quote": "我先标明缺项", "feedback": "你给出了行动。示范（不计入独立样本）",
-             "next": "本轮完成。"},
+             "previousQuote": "应该没什么风险"},
+            {"quote": "我先标明缺项", "feedback": "你明确了补不齐时的做法。",
+             "example": "如果开会前补不齐，我先标出缺项。", "comparison": "两种说法都先交代行动的条件。"},
         ])
 
         def transport(request):
@@ -351,7 +351,7 @@ class ProviderTest(unittest.TestCase):
             sent.append(json.loads(wire["messages"][1]["content"]))
             response = REMOTE if len(sent) == 1 else {
                 "quote": "还有三份材料没收到", "feedback": "重讲增加了缺少材料的数量。",
-                "next": scene["transfer"],
+                "previousQuote": "应该没什么风险",
             }
             return {"choices": [{"message": {"content": json.dumps(response)}}]}
 
@@ -383,10 +383,10 @@ class ProviderTest(unittest.TestCase):
                 def transport(request):
                     sent.append(json.loads(request.data)["messages"])
                     response = {
-                        "quote": "还有三份材料没收到", "feedback": "重讲增加了缺件数量。", "next": scene["transfer"],
+                        "quote": "还有三份材料没收到", "feedback": "重讲增加了缺件数量。", "previousQuote": "应该没什么风险",
                     } if stage == "retry" else {
-                        "quote": "还有两份材料没收到", "feedback": "示范（不计入独立样本）",
-                        "next": "本轮完成。",
+                        "quote": "还有两份材料没收到", "feedback": "你交代了缺件数。",
+                        "example": "两份材料还缺着，我会在新会场标明缺项。", "comparison": "示范先交代缺件，再说行动。",
                     }
                     return {"choices": [{"message": {"content": json.dumps(response)}}]}
 

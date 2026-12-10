@@ -25,6 +25,7 @@ CONTENT_TYPES = {
 CONTENT_POLICY = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+    "media-src 'self' blob:; "
     "object-src 'none'; base-uri 'self'; form-action 'self'"
 )
 
@@ -72,6 +73,11 @@ class CoachRequestHandler(BaseHTTPRequestHandler):
             self.json_response(200, {"ok": True})
         elif path == "/api/providers":
             self.json_response(200, {"providers": self.server.coach.providers()})
+        elif path == "/api/training":
+            self.json_response(200, self.server.coach.training())
+        elif path == "/api/course":
+            from course_library import get_course
+            self.json_response(200, get_course())
         else:
             self.send_asset(path)
 
