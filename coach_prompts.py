@@ -147,9 +147,11 @@ def validate_output(text, exercise):
     except (TypeError, ValueError, RecursionError):
         raise FeedbackFormatError("只返回一个有效 JSON 对象。") from None
     required = FIELDS[exercise.stage]
-    optional = {"verdict"} if exercise.stage in ("first", "retry") else set()
-    if not isinstance(result, dict) or not required <= result.keys() <= required | optional:
+    if not isinstance(result, dict) or not required <= result.keys():
         raise FeedbackFormatError("本轮字段须为 " + ", ".join(sorted(required)) + "。")
+    # Extra keys (a verdict on the last turn, a stray note) are dropped, not worth a rewrite.
+    if exercise.stage == "transfer":
+        result.pop("verdict", None)
     verdict = None
     if "verdict" in result:
         verdict = VERDICT_BY_LABEL.get(result["verdict"])

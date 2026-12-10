@@ -179,7 +179,7 @@ class OfflineDiagnosisTest(unittest.TestCase):
         self.assertIn("借油", fixed["quote"])
         self.assertIn("具体行动", fixed["feedback"])
         transfer = feedback("overtime", "这份表要求本人交，我没法替你交。", transfer=True)
-        self.assertIn("承诺边界", feedback("overtime", "我今晚没法替你整理。")["next"])
+        self.assertIn("能答应到哪一步", feedback("overtime", "我今晚没法替你整理。")["next"])
         self.assertIn("答应到哪一步", transfer["feedback"])
 
     def test_mechanism_distinguishes_endpoint_restatement_from_a_middle_link(self):

@@ -44,7 +44,7 @@ def first(parts, pattern):
 
 def unclear(answer, action):
     quote = max(pieces(answer), key=len)
-    return reading("unclear", quote, "这句可以留作对照。我们先看它具体说到了哪一步。", action)
+    return reading("unclear", quote, "先看这一句，它说到了哪一步。", action)
 
 
 LIMIT_CAUSE = (r"(?:不能|无法|不足以|不够|还不能|并非|未能|并不能|不能据此|并不足以|不一定|未必|不代表|不赞同|不认同|不认为|不同意|不知道|"
@@ -73,7 +73,7 @@ SECOND_EXPOSURES = (
 
 
 def causal(answer, parts, prompt):
-    action = "重讲时，点出还可能影响这个结果的一项具体变化。"
+    action = "再说一遍时，点出还有哪一项具体变化也可能带来这个结果。"
     definite = next((p for p in parts if re.search(CAUSE, p) and not re.search(
         f"{LIMIT_CAUSE}|{TENTATIVE}|(?:不|未)(?:会|曾|能|足以)?(?:导致|造成|带来|引起)|(?:不是|并非).{{0,16}}(?:导致|造成|带来)", p)), "")
     limits = first(parts, LIMIT_CAUSE)
@@ -82,9 +82,9 @@ def causal(answer, parts, prompt):
     if not comparison and first(parts, r"随机分|比较两组|分成两组|最后比"):
         comparison = first(parts, contrast)
     if comparison and not re.search(r"(?:不能|无法|没有|没法)(?:进行)?(?:比较|对比|对照)", comparison):
-        return reading("demonstrated", comparison, "你说出了要拿哪些情形作比较，听众能听出怎样进一步检查原因。", "重讲时，只补一句这个比较需要保持什么条件相近。")
+        return reading("demonstrated", comparison, "你说出了要拿哪些情况作比较，对方就知道接下来怎么查原因了。", "再说一遍时，补一句比的时候哪些条件要保持一样。")
     if definite:
-        return reading("gap", definite, "这句把变化归给了一个原因。听众还需要知道，怎样把它和同期的变化分开。", action)
+        return reading("gap", definite, "这句直接把变化算到了一个原因头上。可同一时间还有别的变化，对方会问：你怎么分得清？", action)
     for main, other in SECOND_EXPOSURES:
         if not re.search(main, prompt) or not re.search(other, prompt):
             continue
@@ -104,22 +104,22 @@ def causal(answer, parts, prompt):
             alternative = next((p for p in parts if re.search(other, p) and re.search(
                 r"也变了|也改了|改了|改动|调整|移到|换了|延长|赶上|碰上|恰好|又是晴天", p)), "")
         if alternative:
-            return reading("demonstrated", alternative, "这里给了另一个具体的可能原因。听众可以把两种解释放在一起检验。", "重讲时，说出哪两种情况放在一起比，能区分这两个解释。")
+            return reading("demonstrated", alternative, "这里说出了另一个具体的可能原因，对方能把两种说法放在一起想。", "再说一遍时，说说拿哪两种情况比一比，就能分清是哪个原因。")
     alternative = first(parts, r"(?:也可能是|另一种可能是|还有一种可能是|也可能因为|也许还因为)(?!其他|别的|别的一些|某些|另外|这样|这个|那个).{2,25}(?:增加|减少|改变|调整|改了|换了|变了|搬了|变多|变少|提前|延后|推迟|开学|更新)")
     if alternative:
-        return reading("demonstrated", alternative, "你提出了一项具体的替代解释，这项猜想还可以再查。", "重讲时，只说一项能把两种解释分开的观察。")
+        return reading("demonstrated", alternative, "你提出了另一个具体的可能原因，这个猜想还能再去查。", "再说一遍时，只说一件能把两种原因分开的事。")
     denial = first(parts, r"(?:不可能是|绝不是|肯定不是|不是).{0,18}(?:造成|带来|导致|引起)")
     if denial and not limits:
-        return reading("gap", denial, "这句把一个原因排除了。现有观察是否足以排除它，还得说清。", action)
+        return reading("gap", denial, "这句把一个原因直接排除了。凭现在看到的，能不能排除它，还得说清楚。", action)
     if limits:
-        return reading("bounded", limits, "你明确收住了因果结论。听众知道哪些话现在还说不准。", action)
+        return reading("bounded", limits, "你收住了因果结论，没把话说满，对方知道哪些现在还说不准。", action)
     observed = first(parts, OBSERVATION)
     if observed:
-        return reading("bounded", observed, "你说出了同时出现的现象，这一步能支持对变化的描述。", action)
+        return reading("bounded", observed, "你说出了两件同时发生的事，这一步是站得住的。", action)
     tentative = next((p for p in parts if re.search(TENTATIVE, p) and re.search(CAUSE, p)), "")
     if tentative:
-        return reading("partial", tentative, "你把这个原因说成了猜想，接下来可以让听众知道还有哪种解释值得查。", action)
-    return unclear(answer, "重讲时，先只说你从记录里直接看见了什么。")
+        return reading("partial", tentative, "你把这个原因说成了猜想，下一步可以告诉对方，还有什么别的可能值得查。", action)
+    return unclear(answer, "再说一遍时，先只说你从记录里直接看到了什么。")
 
 
 GROUP = r"(?:全(?:市|校|班|公司|体|部)|所有|每(?:个|家|位|所)|任何|人人|大家都|全都)"
@@ -129,27 +129,27 @@ SCOPE_LIMIT = (r"(?:不能|不该|不宜|不足以|不代表|不等于|未必|�
 
 
 def scope(answer, parts, prompt):
-    action = "请重讲结论，把它限定在实际观察或回答过的人、地点或时段里。"
+    action = "再说一遍结论，只说到你真正看到或问到的人、地方和时间。"
     limit = first(parts, SCOPE_LIMIT)
     broad = next((p for p in parts if re.search(GROUP, p)
                   and re.search(r"(?:都|一定|肯定|必然|一律).{0,10}(?:适|有|能|会|应|喜|好|支|满|缩|变|赞|同|需要|可|受|推)|(?:可以|足以|应该|能|适合|代表|反映).{0,12}(?:全市|全校|所有|每家)|(?:全市|全校|所有).{1,16}(?:喜欢|满意|适用|支持|一样|有效|缩短|更快)", p)
                   and not re.search(f"{SCOPE_LIMIT}|{TENTATIVE}|(?:还要|先问|想知道|再问|调查|问问|去问).{{0,12}}{GROUP}|(?:受访|参与|来访|到场|回收|被问|这[三两五几]|填卡|填表).{{0,8}}(?:都|所有)|所有(?:受访|参与|到场|回收|填卡|答卷)", p)), "")
     if broad:
-        return reading("gap", broad, "这句话把结果推到了更大的人群或范围，却没有交代他们和这次样本哪里相似。", action)
+        return reading("gap", broad, "这句把结果推到了更大的范围，可你只看过一小部分人，对方会问：别人也一样吗？", action)
     sample = first(parts, r"(?:这|那|本次|此次|当天|受访|参加|到场|填卡|回收|只(?:问|看|调查|观察|收|能|是)|就这).{0,16}(?:家|位|所|张|份|人|午间|下午|时段|午休|纸质|样本|访客|常客|到访者|参与者)|同一区域|只在.{1,12}(?:试|调查|观察)")
     if sample:
-        return reading("demonstrated", sample, "你点出了样本来自哪里，听众有了一条具体的适用边界。", "重讲时，说出若要推广还得听到哪类人的情况。")
+        return reading("demonstrated", sample, "你说清了这些结果是从哪些人身上来的，对方知道结论能用到哪。", "再说一遍时，说说要推广的话，还得问问哪些人。")
     if limit:
-        return reading("bounded", limit, "你明确给推广划了界。哪些人或地点真正进了样本，还可以说具体。", action)
+        return reading("bounded", limit, "你给推广划了界，挺实在。哪些人、哪些地方真正被调查过，还可以说得更具体。", action)
     return unclear(answer, action)
 
 
 def definition(answer, parts, prompt):
-    action = "请重讲这一定义，说出遇到具体情形时，你会看哪条可观察的差别来判断。"
+    action = "再说一遍，说说碰到具体的例子时，你看哪一点来判断算不算。"
     if re.search(r"效率|评价标准|比较两种", prompt):
         unit = first(parts, r"(?:每(?:一|个)?(?:分钟|小时|单位时间)|单位(?:时间|成本)(?:内)?).{0,16}(?:答对|做对|解对|做完|完成|解出|答出)|(?:答对|做对|完成).{0,10}(?:除以|除|跟.{0,6}时间比)")
         if unit:
-            return reading("demonstrated", unit, "你把比较用的单位和产出放在了一起，听者可以按同一个口径比较两种办法。", "请按你选的口径重讲一句，说清它能回答哪个问题。")
+            return reading("demonstrated", unit, "你把单位和结果放在一起说，对方就能用同一把尺子比较两种办法。", "按你选的这把尺子再说一句，说清它能回答什么问题。")
     if re.search(r"概率|抽中", prompt):
         fraction = first(parts, r"(?:机会|概率|可能性|抽中).{0,15}(?:[一二三四五六七八九十百零点\d]+分之[一二三四五六七八九十百零点\d]+|\d+\s*/\s*\d+|\d+[%％])")
         equal = first(parts, r"(?:机会|可能性|概率).{0,8}(?:一样|相同|相等|均等)|等可能")
@@ -157,19 +157,19 @@ def definition(answer, parts, prompt):
             return reading("demonstrated", fraction, "你在各结果机会相同的条件下，用份数说明了抽中的机会。听者可以回到卡的总数和目标数核对。", "请用同一副卡重讲一句，解释一次抽中的结果能说明什么。")
     conditional = first(parts, r"(?:还得|还需|还要|仍要|还取决于|也得).{0,10}(?:名额|有效证件|出示证件|身份证|空位|额满)")
     if conditional and re.search(r"名额|证件|必须|才能", prompt):
-        return reading("demonstrated", conditional, "你说出了办完前一步后仍要检查的另一项条件，听者能据此判断能否继续。", "请重讲一个办完前一步、仍需等一等的情况。")
+        return reading("demonstrated", conditional, "你说出了做完前一步还要再看的一个条件，对方就知道能不能接着往下走。", "再说一个做完前一步、还得等一等的例子。")
     boundary = first(parts, r"(?:按|依据|取决于|看的是|就看|关键是|要看|看).{0,22}(?:能否|是否|能不能|是不是).{0,8}(?:进得去|进场|看清|读清|够到|参加|借|归还|使用|共用|走同一)|(?:根据|看谁|按各自的).{0,8}(?:需要|视力|身高|需求)|(?:需要|低视力|看不清|够不到|行动不便|坐轮椅|上不去).{0,20}(?:先|优先|分到|拿到|领|用|进门|参加|给|留)|(?:优先|留给|分给|给).{0,14}(?:低视力|需要放大|看不清|够不到|需要调节)|(?:都能|也能|能不能|能否).{0,8}(?:看清|读清|看见|进场|进门|报名|参加|够到)|(?:得|须|必须|能|要).{0,7}借(?:出|走).{0,10}(?:还|归还)")
     if boundary and not re.search(r"(?:不用|不必|无需|不想|不需要|不会|别)(?:再)?看", boundary):
-        return reading("demonstrated", boundary, "你给出了一条能用于实际分辨的条件。听众可以拿另一个例子试它的边界。", "请重讲一个只改变这项条件的情形，说出你的判断会怎样。")
+        return reading("demonstrated", boundary, "你给出了一条真能用来分辨的条件，对方拿别的例子也能套一套。", "再说一个只改了这一条的例子，看看你的判断会不会变。")
     circular = next((p for p in parts if re.search(r"([\u4e00-\u9fff]{2,6})(?:就是|是指|指的是|意味着)(?:真正的|很|更|要|很有)?\1(?:的意思|地|对待|处理|分配)?$", p)
                      or re.search(r"公平(?:就)?是(?:指|要|做到|讲究)?(?:公平|公正|合理|不偏不倚|一视同仁)(?:公平|合理|公正|地(?:对待|分配|办事))?[的地]?$", p)), "")
     if circular:
-        return reading("gap", circular, "解释绕回了原词或近义词。碰到两个很像的例子，听众还是缺一条分辨办法。", action)
+        return reading("gap", circular, "这个解释绕回了原来的词。碰到两个很像的例子，对方还是不知道怎么分辨。", action)
     return unclear(answer, action)
 
 
 def evidence(answer, parts, prompt):
-    action = "重讲时，只补一条听众能回到记录、现场或当事人那里核对的具体依据。"
+    action = "再说一遍时，补一条对方能去记录、现场或当事人那里核对的依据。"
     vague = first(parts, r"更好|更有效|优化一下|尽快|推进一下|问题不大|没什么问题|肯定没问题|差不多|挺好|有问题|有帮助|应该改进")
     sourced = next((p for p in parts if re.search(
         r"(?:记录|登记表|回收表|签到表|名单|进货单|仓储单|门禁|工单|台账|屏幕|到港单|出入库单|仓单|原文|引文).{0,9}(?:显示|记着|写着|列了|写的|记的|列出|标着|上有|是|上记|只有).{2,}|"
@@ -180,9 +180,9 @@ def evidence(answer, parts, prompt):
         r"[零一二三四五六七八九十两百\d]+(?:份|张|位|次|项|个).{0,8}(?:没收到|缺|不一致|未核|未到|被退回|已核对)", p)
         and not re.search(r"(?:如果|假如|要是|可能|不确定|不清楚|没有|没有证据|不能证明|没查到|不知|没看到|是否).{0,26}(?:记录|表|发现|看到|写|显示|有|缺|收到|核对|重复|次)", p)), "")
     if sourced:
-        return reading("demonstrated", sourced, "你交代了一条具体、可回头核对的线索，听众可以据此检查你的判断。", "重讲时，把这项依据究竟支持哪个判断接在它后面。")
+        return reading("demonstrated", sourced, "你说出了一条能回头去核对的线索，对方可以自己去查。", "再说一遍时，把这条依据说明了什么，紧接着说出来。")
     if vague:
-        return reading("gap", vague, "这里说了你的判断，听众还找不到可以核对的具体情况。", action)
+        return reading("gap", vague, "这里说了你的看法，可对方不知道你是从哪儿看出来的。", action)
     return unclear(answer, action)
 
 
@@ -191,7 +191,7 @@ def vague_preference(answer):
 
 
 def choice(answer, parts, prompt):
-    action = "请重讲推荐的这一句，说出这次选方案最看重的一个具体标准。"
+    action = "再说一遍你的推荐，说出这次选方案你最看重哪一点。"
     parts = [p for p in parts if not re.search(
         r"(?:不必|不用|无需|没必要|不知道|不想|不该|不能)(?:再)?(?:考虑|看|选|推荐)|还没决定", p)]
     decision = first(parts, r"(?:我|我们|建议|决定|暂时|所以)?(?:先选|更愿意选|选用|优先(?:买|用|做|选)|选择?|推荐|宁可|宁愿|我会买|我会用|建议(?:用|买|租)|就先考虑|咱们先商量).{1,}")
@@ -205,31 +205,31 @@ def choice(answer, parts, prompt):
     if decision and (criterion or cost):
         anchor = cost or criterion
         if cost:
-            return reading("demonstrated", anchor, "你说出了选这一项会放下什么，听众可以讨论这笔代价值不值得。", "重讲时，只说哪项条件一变，你会改选另一项。")
-        return reading("bounded", anchor, "你给了听众一项能用来比较选择的标准。", "重讲时，只补一句照这条标准选择会暂时放下什么。")
+            return reading("demonstrated", anchor, "你说出了选这个要放下什么，对方能掂量这个代价值不值。", "再说一遍时，说说哪个条件变了，你就会改选另一个。")
+        return reading("bounded", anchor, "你说出了拿什么来比较两个选择。", "再说一遍时，补一句按这个标准选，要先放下什么。")
     if criterion and not decision:
-        return reading("bounded", criterion, "你指出了一项比较标准，听众可以据此衡量两个方案。", "请按这条标准重讲一次，说出在什么条件下会倾向其中一个方案。")
+        return reading("bounded", criterion, "你说出了比较两个方案的标准，对方能照着掂量。", "按这个标准再说一遍，说说什么情况下你会选哪一个。")
     if decision and (vague_preference(answer) or (len(parts) == 1 and len(decision) <= 10)):
-        return reading("gap", decision, "我听到了你倾向的方案，还听不出你拿什么标准比较两项选择。", action)
+        return reading("gap", decision, "我听出了你想选哪个，但还听不出你是拿什么来比的。", action)
     return unclear(answer, action)
 
 
 def action(answer, parts, prompt):
-    request = "请重讲给对方听的那一句，说清你打算做、或希望对方做的一件具体事。"
+    request = "再说一遍，说清你打算做、或者想请对方做的一件具体的事。"
     boundary = first(parts, r"(?:我|我今晚|今晚|今天|这次).{0,12}(?:不能|没法|无法|赶不上|腾不开|做不了|来不了|没空).{0,12}(?:替|代|整理|交|上线|加班|去|到|帮)|(?:这份|这项).{0,10}(?:本人|亲自).{0,5}(?:交|领)")
     if boundary:
-        return reading("bounded", boundary, "你把自己能答应到哪一步说清了，对方可以据此另作安排。", "请把这句重讲得短一点，保留那条承诺边界。")
+        return reading("bounded", boundary, "你把自己能答应到哪一步说清了，对方好另作安排。", "把这句说短一点，但保留你能答应到哪一步。")
     actor = r"(?:我(?:们|来|会|可以|能|负责|先)?|咱们|请(?:你|您|大家)?|麻烦(?:你|您)?|能不能|能帮我|欢迎|你来|你负责)"
     move = r"(?:核对|核实|联系|查|问|确认|申请|批准|安排|调拨|调集|派|借|预留|通知|告诉|摆|送|取|整理|代交|交回|倒|浇|移到|去|等到|带|留言|打在|发到|决定|定下|签|提醒|找|开录|分拣|分工|买|付|打印|检测)"
     concrete = next((part for part in parts if re.search(actor + r".{0,20}" + move + r".{1,}", part)
                      and not re.search(r"不知道|没想好|不确定|还不清楚|说不准|别问", part)
                      and topic_overlap(part, prompt)), "")
     if concrete:
-        return reading("demonstrated", concrete, "听者能从这里找到一项具体行动，也听得出你在向谁提议或自己打算做什么。", "重讲时，把对方最该听到的这项行动放在句首。")
+        return reading("demonstrated", concrete, "对方从这里听得出一项具体行动，也知道是谁去做。", "再说一遍时，把对方最该听到的这件事放在第一句。")
     vague = first(parts, r"尽快处理|想办法|解决一下|抓紧一点|有人管|看着办|再说吧|帮帮忙|处理一下|安排一下")
     if vague:
-        return reading("gap", vague, "听者知道你希望事情有进展，还听不出要马上动手做哪一件事。", request)
-    return reading("unclear", max(pieces(answer), key=len), "先从这句听起，看看听者接下来能据此做什么。", request)
+        return reading("gap", vague, "对方听得出你想把事情往前推，但还不知道接下来具体做哪件事。", request)
+    return reading("unclear", max(pieces(answer), key=len), "先看这一句：对方听完，知道接下来做什么吗？", request)
 
 
 # The intermediate process must fit the apparatus or living thing in the question.
@@ -250,46 +250,46 @@ MECHANISMS = (
 
 
 def mechanism(answer, parts, prompt):
-    action = "请重讲中间那一步，让听的人知道哪样东西怎样变了，才会有最后的结果。"
+    action = "再说一遍中间那一步：哪样东西怎么变了，才有了最后的结果。"
     for context, relation in MECHANISMS:
         if re.search(context, prompt):
             middle = first(parts, relation)
             if middle and not re.search(r"不可能|并非|不是因为|胡说|不认为", middle):
-                return reading("demonstrated", middle, "你把一个看得见或能想象的中间变化说了出来，听者可以顺着它继续理解结果。", "请只重讲这一小步，把它接到最后看到的结果上。")
+                return reading("demonstrated", middle, "你把中间变化说出来了，看得见、想得到，对方能顺着它明白结果。", "再说一遍这一小步，把它接到最后的结果上。")
     ends = first(parts, r"(?:土干|土变干|缺水).{0,10}(?:叶|蔫|垂)|(?:摔|弹簧松).{0,12}灯.{0,4}灭|因为.{0,12}(?:所以|才).{1,8}")
     if ends:
-        return reading("gap", ends, "这句把开头和结果连在了一起，中间的变化还可以讲给听者听。", action)
-    return reading("unclear", max(pieces(answer), key=len), "可以从这句往下接，看看其中哪一步把事情带向了结果。", action)
+        return reading("gap", ends, "这句从开头直接跳到了结果，中间变化还没讲出来。", action)
+    return reading("unclear", max(pieces(answer), key=len), "可以从这句往下接，说说是哪一步带来了结果。", action)
 
 
 def narrative(answer, parts, prompt):
-    action = "请只重讲那个让事情发生变化的瞬间，让听众能想象当时发生了什么。"
+    action = "再说一遍那个让事情转过来的时刻，让听的人能想象当时的样子。"
     event = r"(?:离港|离开|送到|送信|借来|借给|追到|赶上|赶到|交给|交了|追上|破了|下(?:起了?|了)?雨|搬到|移到|移进|开场|松动|修好|修补|断了|掉了|打电话|约上|按响|照见|点亮|接回|碰到|传来|发现.{0,8}磨损|叫醒|一起更换|换了.{0,5}缆绳|没被冲走|进水|抬到|没被泡)"
     events = [part for part in parts if re.search(event, part) and topic_overlap(part, prompt)]
     if len(events) >= 2:
         return reading("demonstrated", events[1], f"前面有「{events[0]}」，这里又接上一个具体变化。听众可以跟着这两步把事情复述出来。", "请重讲这两步之间怎样接上，只留下对结局有用的那一处变化。")
     if events:
-        return reading("bounded", events[0], "这一句让听众有了一个具体画面。还可以留意这个细节在故事后面有什么用。", action)
+        return reading("bounded", events[0], "这一句有画面感。再想想，这个细节对后面的结局起了什么作用。", action)
     summary = first(parts, r"(?:最后|结果|反正|总之).{0,12}(?:成功|解决|完成|顺利|很感人|很好|结束)|故事很.{0,5}(?:有趣|曲折|好听)")
     if summary:
-        return reading("gap", summary, "你概括了这件事，听众还需要听到故事里的哪件事让局面变了。", action)
-    return reading("unclear", max(pieces(answer), key=len), "可以把这一句单独读给听者，听听眼前的画面怎样连向后面的事。", action)
+        return reading("gap", summary, "你概括了这件事，可听的人还想知道：到底是哪件事让局面变了。", action)
+    return reading("unclear", max(pieces(answer), key=len), "把这一句单独念一遍，听听它怎么接到后面的事。", action)
 
 
 def listening(answer, parts, prompt):
-    action = "请重讲开头，接住对方刚提的一件事，给对方一个容易回应的话头。"
+    action = "再说一遍开头，先接住对方刚说的一件事，再给他一个好接的话头。"
     dismissive = first(parts, r"^(?:你(?:就是|怎么这么)|别(?:多心|矫情|抱怨|想太多)|想开点|这有什么好抱怨)")
     if dismissive:
-        return reading("gap", dismissive, "这句先给了对方一个判断或劝告。对方最需要你听见的那件事，还可以先接一句。", action)
+        return reading("gap", dismissive, "这句一上来就是判断或劝告。对方最想让你听见的那件事，还没接住。", action)
     utterances = [m.group().strip() for m in re.finditer(r"[^。！？!?；;\n]+[。！？!?；;]?", answer)]
     echoed = [line for line in utterances if len(line) <= 120 and topic_overlap(line, prompt)]
     invitation = first(echoed, r"(?:吗|呢|对不对|是不是|愿不愿|什么|怎么样|怎么理解|方便聊|想聊|你觉得|对吗)[？?]?$|[？?]$")
     if invitation:
-        return reading("demonstrated", invitation, "这里接住了题里的话，也给了对方回应或纠正的机会。", "请把这句说得再短一点，保留对方最容易接的话头。")
+        return reading("demonstrated", invitation, "这里接住了对方的话，也给了他回应或纠正你的机会。", "把这句说短一点，留住对方最好接的那个话头。")
     if echoed:
-        return reading("bounded", echoed[0], "你引回了这次谈话里的一件具体事，对方能顺着它接话。", "请重讲这句，把话停在对方方便补充或纠正的地方。")
+        return reading("bounded", echoed[0], "你提到了这次聊天里的一件具体的事，对方能顺着接话。", "再说一遍，把话停在对方方便补充或纠正的地方。")
     quote = max(pieces(answer), key=len)
-    return reading("unclear", quote, "把这一句放回刚才的谈话里，可以听听对方下一句有什么话好接。", action)
+    return reading("unclear", quote, "把这句放回刚才的对话里，听听对方下一句好不好接。", action)
 
 
 ANALYSE = {
@@ -312,7 +312,7 @@ FRAMES = {
 
 def topic_overlap(answer, prompt):
     # A shared content fragment is a cue to the topic, never evidence of a good answer.
-    boilerplate = r"你会怎样|会如何|怎么|怎样|如何|能否|是否|如果|因为|所以|可能|应该|这次|这项|这个|那个|一项|一个|一种|情况|有人|可以|不能|说明|你会|我们|判断|这句|回应|选择|问题|两种|方案|影响|变化|一样|考虑|先说|回答|建议|适合|同时|出现|增加|数据|结论|大家|同样"
+    boilerplate = r"用[两三四五到]+句话|让对方|你会怎样|会如何|怎么|怎样|如何|能否|是否|如果|因为|所以|可能|应该|这次|这项|这个|那个|一项|一个|一种|情况|有人|可以|不能|说明|你会|我们|判断|这句|回应|选择|问题|两种|方案|影响|变化|一样|考虑|先说|回答|建议|适合|同时|出现|增加|数据|结论|大家|同样"
     pieces = re.split(boilerplate + r"|[^\w]", prompt)
     return any(run[i:i + 2] in answer for run in pieces for i in range(len(run) - 1))
 
@@ -320,14 +320,14 @@ def topic_overlap(answer, prompt):
 def analyse(exercise, lesson, answer, *, initial=False):
     if initial and exercise.scene.get("id") == "W05":
         directions = max(pieces(answer), key=len)
-        return reading("explore", directions, "这是你在探索阶段说出的一段想法。现在把备选方向放在一起看。",
-                       "请依据团队眼下最重要的一条标准，重讲你会先试哪个方向。")
+        return reading("explore", directions, "这是你在探索阶段想到的办法，先把它们放在一起看看。",
+                       "按团队眼下最看重的一点，再说说你会先试哪个办法。")
 
     if exercise.stage == "transfer":
         prompt = exercise.shown_transfer_prompt
         if not topic_overlap(answer, prompt):
             quote = max(pieces(answer), key=len)
-            return reading("unclear", quote, "单看这句，我还不能确认它怎样回应这道新题的具体情形。", "")
+            return reading("unclear", quote, "单看这句，我还不能确认它回应了新题里的哪件事。", "")
     elif exercise.word_prompt:
         prompt = exercise.word_prompt
     else:
@@ -338,7 +338,7 @@ def analyse(exercise, lesson, answer, *, initial=False):
     if lesson.objective not in ANALYSE:
         anchored = next((p for p in parts if topic_overlap(p, prompt)), "")
         return reading("unassessed", anchored or max(pieces(answer), key=len),
-                       f"可以拿这句对照本轮要求。{lesson.criterion}", "")
+                       f"拿这句对照一下这一轮的要求：{lesson.criterion}", "")
     return ANALYSE[lesson.objective](answer, parts, prompt)
 
 
