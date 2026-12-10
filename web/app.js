@@ -412,10 +412,15 @@ async function start() {
   try {
     const getTraining=fetch('/api/training',{signal:AbortSignal.timeout?.(3000)})
       .then(response=>response.ok?response.json():null).catch(()=>null);
+    // New visitors start on the server's online coach when one is configured; a saved choice wins.
+    const getDefault=initialSettings.provider?Promise.resolve(null):fetch('/api/providers',{cache:'no-store',signal:AbortSignal.timeout?.(3000)})
+      .then(response=>response.ok?response.json():null).then(data=>typeof data?.default==='string'?data.default:null).catch(()=>null);
     const response=await fetch('/catalog.json');
     if (!response.ok) throw new Error('catalog');
     catalog=await response.json();
     const trainingData=await getTraining;
+    const serverDefault=await getDefault;
+    if (serverDefault && providerNames[serverDefault]) settings.provider=serverDefault;
     if (trainingData?.objectives && trainingData.scenes && trainingData.words) {
       training={...trainingData,objectives:Object.fromEntries(Object.entries(trainingData.objectives)
         .filter(([,objective])=>typeof objective?.label==='string' && typeof objective?.criterion==='string'))};

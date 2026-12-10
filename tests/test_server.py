@@ -8,7 +8,7 @@ import unittest
 from urllib.request import Request, urlopen
 
 from coach_engine import Coach
-from providers import ProviderError
+from providers import ProviderAuthError, ProviderError
 from server import make_server
 
 
@@ -48,7 +48,7 @@ RETRY = "还有三份材料没收到，可能会错过提交。我建议现在�
 TRANSFER = "还有两份材料没收到，如果五分钟内无法补齐，我先标明缺项。"
 REMOTE = {
     "quote": "应该没什么风险",
-    "feedback": "你已经给出了风险判断，负责人还听不到判断依据。",
+    "feedback": "作为项目负责人，我听到「应该没什么风险」，但还听不到判断依据。",
     "next": "请重讲一次，补上你判断风险的依据。",
 }
 
@@ -205,6 +205,63 @@ class ProviderTest(unittest.TestCase):
         self.assertEqual(items["openai"]["model"], "unit-test-model")
         self.assertNotIn("secret", json.dumps(items))
 
+    def test_visitor_key_is_used_for_one_request_and_never_echoed(self):
+        sent = []
+
+        def transport(request):
+            sent.append(request)
+            return {"choices": [{"message": {"content": json.dumps(REMOTE, ensure_ascii=False)}}]}
+
+        coach = Coach(CATALOG, env={"DEEPSEEK_API_KEY": "server-test-key"}, transport=transport)
+        visitor = "sk-visitor-0123456789"
+        result = coach.run(submission(provider="deepseek", apiKey=visitor))
+        self.assertEqual(result["source"], "deepseek")
+        self.assertEqual(sent[0].get_header("Authorization"), f"Bearer {visitor}")
+        self.assertNotIn(visitor, json.dumps(result, ensure_ascii=False))
+        self.assertNotIn(visitor, sent[0].data.decode("utf-8"))
+        self.assertNotIn(visitor, json.dumps(vars(coach), default=str))
+        # Without a visitor key the server's test key is used.
+        coach.run(submission(provider="deepseek"))
+        self.assertEqual(sent[1].get_header("Authorization"), "Bearer server-test-key")
+
+    def test_visitor_key_works_without_a_server_key_and_bad_keys_fall_back(self):
+        def refuse(request):
+            raise ProviderAuthError()
+
+        result = Coach(CATALOG, env={}, transport=refuse).run(
+            submission(provider="deepseek", apiKey="sk-wrong-000000"))
+        self.assertEqual(result["source"], "local")
+        self.assertIn("你填写的密钥", result["fallback"])
+        self.assertNotIn("sk-wrong", json.dumps(result, ensure_ascii=False))
+        for bad in ("short", "has space inside key", 42, "x" * 300):
+            with self.subTest(bad=bad), self.assertRaises(ValueError) as caught:
+                Coach(CATALOG, env={}).run(submission(provider="deepseek", apiKey=bad))
+            self.assertNotIn(str(bad), str(caught.exception))
+
+    def test_default_provider_prefers_the_configured_online_model(self):
+        self.assertEqual(Coach(CATALOG, env={}).default_provider(), "local")
+        self.assertEqual(Coach(CATALOG, env={"DEEPSEEK_API_KEY": "k"}).default_provider(), "deepseek")
+        env = {"DEEPSEEK_API_KEY": "k", "OPENAI_API_KEY": "k", "COACH_DEFAULT_PROVIDER": "deepseek"}
+        self.assertEqual(Coach(CATALOG, env=env).default_provider(), "deepseek")
+        self.assertEqual(Coach(CATALOG, env={"COACH_DEFAULT_PROVIDER": "qwen"}).default_provider(), "local")
+
+    def test_model_feedback_cites_original_words_and_names_at_most_two_issues(self):
+        replies = iter([
+            {**REMOTE, "feedback": "「这个」指代不清，「更好」没标准，「应该没什么风险」说满了。"},
+            {**REMOTE, "feedback": "负责人还听不到判断依据。"},
+        ])
+        sent = []
+
+        def transport(request):
+            sent.append(json.loads(request.data)["messages"][0]["content"])
+            return {"choices": [{"message": {"content": json.dumps(next(replies), ensure_ascii=False)}}]}
+
+        result = Coach(CATALOG, env={"OPENAI_API_KEY": "k"}, transport=transport).run(submission(provider="openai"))
+        self.assertEqual(result["source"], "openai")
+        self.assertIn("听者回声", sent[0])
+        self.assertIn("最多指出两处问题", sent[1])
+        self.assertTrue(result["feedback"].startswith("听到「应该没什么风险」"))
+
     def test_official_wire_format_for_each_provider(self):
         serialized = json.dumps(REMOTE, ensure_ascii=False)
         cases = {
@@ -278,7 +335,7 @@ class ProviderTest(unittest.TestCase):
         self.assertEqual(len(sent), 2)
         self.assertIn("上一次", sent[-1].data.decode())
 
-    def test_bad_responses_fall_back_after_one_repair(self):
+    def test_bad_responses_fall_back_after_two_rewrites(self):
         sent = []
 
         def transport(request):
@@ -289,7 +346,7 @@ class ProviderTest(unittest.TestCase):
         result = coach.run(submission(provider="openai"))
         self.assertEqual(result["source"], "local")
         self.assertIn("本地", result["fallback"])
-        self.assertEqual(len(sent), 2)
+        self.assertEqual(len(sent), 3)
 
     def test_network_failure_is_not_retried_and_error_is_hidden(self):
         sent = []

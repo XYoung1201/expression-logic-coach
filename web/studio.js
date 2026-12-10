@@ -1,6 +1,7 @@
 import {isReview, reviewMarkup, rulesMarkup, trajectoryMarkup, verdictPill} from './review.js'
 import {mountObjectViewer} from './objects.js'
 import {mountWordGame} from './word-game.js'
+import {withKey} from './keys.js'
 
 const stages = ['first', 'retry', 'transfer']
 const sceneMotions = {
@@ -644,16 +645,16 @@ export function openStudio({
     }))
     remember()
     render('[role="status"]')
-    const timeoutId = window.setTimeout(() => controller.abort(), 45000)
+    const timeoutId = window.setTimeout(() => controller.abort(), 65000)
     try {
       const response = await fetch('/api/coach', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
+        body: JSON.stringify(withKey({
           sceneId: scene.id, teacherId, task, word, stage, answer, history,
           provider: settings.provider, mode: settings.mode, transferVariant: state.transferVariant, support,
-        }),
+        })),
       })
       if (!response.ok) throw new Error('Coach response failed')
       const data = await response.json()

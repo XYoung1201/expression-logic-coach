@@ -1,3 +1,5 @@
+import {clearKey, maskKey, readKey, saveKey, validKey} from './keys.js';
+
 const MODES = [
   {id: 'guided', name: '分步引导', icon: 'layers', description: '每一步都有问题和句式提示，适合第一次练习。'},
   {id: 'adaptive', name: '按需提示', icon: 'bulb', description: '先独立作答，卡住时再打开提示。'},
@@ -66,21 +68,34 @@ function providerMarkup(provider, activeId, icon) {
   const local = provider.id === LOCAL.id;
   const name = escapeHtml(provider.name);
   const env = escapeHtml(provider.env);
-  const badge = local ? '无需密钥' : provider.configured ? '已配置' : '待配置';
+  const id = escapeHtml(provider.id);
+  const ownKey = local ? '' : readKey(provider.id);
+  const usable = provider.configured || Boolean(ownKey);
+  const badge = local ? '无需密钥' : ownKey ? '用你的密钥' : provider.configured ? '服务端测试密钥' : '待配置';
+  const keyForm = local ? '' : `<form class="pref-key" data-provider="${id}" autocomplete="off">
+      <label class="pref-key-label" for="pref-key-${id}">我的 ${name} 密钥<span>只存本浏览器</span></label>
+      <div class="pref-key-row">
+        <input id="pref-key-${id}" name="key" type="password" inputmode="text" spellcheck="false" autocomplete="off"
+          placeholder="${ownKey ? '已保存 ' + escapeHtml(maskKey(ownKey)) : provider.configured ? '可选：填入后优先使用你的密钥' : '填入密钥后即可选择'}">
+        <button type="submit" class="pref-key-save">保存</button>
+        ${ownKey ? '<button type="button" class="pref-key-clear" data-key-clear>清除</button>' : ''}
+      </div>
+    </form>`;
   return `<article class="pref-provider">
     <div class="pref-provider-info">
       <span class="pref-provider-icon">${icon(local ? 'leaf' : 'cpu', 19)}</span>
       <div class="pref-provider-name"><h3>${name}</h3>
         ${provider.model ? `<p>${escapeHtml(provider.model)}</p>` : ''}
       </div>
-      <span class="pref-provider-badge${provider.configured ? ' ready' : ''}">${badge}</span>
+      <span class="pref-provider-badge${usable ? ' ready' : ''}">${badge}</span>
     </div>
+    ${keyForm}
     <div class="pref-provider-actions">
-      ${env ? `<button type="button" class="pref-copy" data-copy="${env}" aria-label="复制 ${env}">
+      ${env ? `<button type="button" class="pref-copy" data-copy="${env}" aria-label="复制服务端变量名 ${env}">
         <code>${env}</code><span class="pref-copy-icon">${icon('copy', 15)}</span>
-        <span class="pref-copy-success">${icon('check', 15)}</span></button>` : '<span class="pref-provider-detail">内置教练反馈</span>'}
-      <button type="button" class="pref-provider-select" aria-label="选择${name}" data-choice="${escapeHtml(provider.id)}"
-        aria-pressed="${provider.id === activeId}" ${provider.configured ? '' : 'disabled'}>
+        <span class="pref-copy-success">${icon('check', 15)}</span></button>` : '<span class="pref-provider-detail">内置规则反馈，不联网</span>'}
+      <button type="button" class="pref-provider-select" aria-label="选择${name}" data-choice="${id}"
+        aria-pressed="${provider.id === activeId}" ${usable ? '' : 'disabled'}>
         <span class="pref-provider-active">${icon('check', 14)}当前选择</span>
         <span class="pref-provider-inactive">选择</span>
       </button>
@@ -96,7 +111,7 @@ export async function renderSettings({root, settings, icon, onChange, onExplore}
     <div class="pref-settings-layout">
       <section class="pref-panel pref-model-panel" aria-labelledby="pref-provider-title">
         <header class="pref-panel-heading"><div><h2 id="pref-provider-title">反馈模型</h2>
-          <p>本地教练开箱即用。在线服务需要服务端配置。</p></div>
+          <p>在线模型按「首答、重讲、换境迁移、收束示范」带练，并像真实听者那样回应你的原话。本地教练不联网，开箱即用。</p></div>
           <button type="button" class="pref-refresh">${icon('refresh', 17)}刷新配置</button>
         </header>
         <div class="pref-provider-message" role="status"></div>
@@ -117,7 +132,9 @@ export async function renderSettings({root, settings, icon, onChange, onExplore}
     </div>
     <aside class="pref-config-help">
       <span class="pref-help-icon">${icon('info', 20)}</span>
-      <div><h2>配置在线服务</h2><p>在运行言境的服务端设置卡片上的环境变量，用安全方式保存 API 密钥。更新服务配置后，在本页刷新配置状态。状态只反映服务端是否已设置密钥，实际连通性以练习请求为准。</p></div>
+      <div><h2>你的密钥怎样被使用</h2>
+        <p>你填写的密钥只保存在当前浏览器（localStorage），不会上传保存到服务器。每次提交练习时，它随这一次请求经 HTTPS 发给本站服务端，服务端只在内存中用它调用你选的模型，不写入磁盘、不记日志、不回传给页面，请求结束即丢弃。点「清除」或清除浏览器数据即可删除。</p>
+        <p>没有填写密钥时：若服务端配置了测试密钥（标为「服务端测试密钥」），就用它；否则使用本地教练。模型请求失败或输出不合规，也会改用本地教练并在反馈里注明。练习原话会发给所选的模型服务商，介意的话请选本地教练。</p></div>
     </aside>
     <p class="pref-setting-feedback" role="status"></p>
   </div>`;
@@ -134,9 +151,43 @@ export async function renderSettings({root, settings, icon, onChange, onExplore}
     });
   }
 
+  let lastProviders = [LOCAL];
+  providerGroup.addEventListener('submit', event => {
+    const form = event.target.closest('.pref-key');
+    if (!form) return;
+    event.preventDefault();
+    const input = form.elements.key;
+    const provider = form.dataset.provider;
+    const label = form.closest('article').querySelector('h3').textContent;
+    if (!validKey(input.value)) {
+      feedback.textContent = '密钥格式不对：应为 8 到 256 个字符，不含空格。';
+      input.focus();
+      return;
+    }
+    if (!saveKey(provider, input.value)) {
+      feedback.textContent = '浏览器存储不可用，密钥未保存。';
+      return;
+    }
+    input.value = '';
+    showProviders(lastProviders);
+    feedback.textContent = `已在本浏览器保存 ${label} 密钥。练习时只随请求发送，服务端不保存。`;
+  });
+
   providerGroup.addEventListener('click', async event => {
     const button = event.target.closest('button');
-    if (!button) return;
+    if (!button || button.type === 'submit') return;
+    if (button.hasAttribute('data-key-clear')) {
+      const provider = button.closest('.pref-key').dataset.provider;
+      clearKey(provider);
+      const entry = lastProviders.find(item => item.id === provider);
+      if (selectedProvider === provider && !entry?.configured) {
+        onChange({provider: LOCAL.id});
+        selectedProvider = LOCAL.id;
+      }
+      showProviders(lastProviders);
+      feedback.textContent = '已从本浏览器删除这把密钥。';
+      return;
+    }
     if (button.dataset.copy) {
       try {
         await navigator.clipboard.writeText(button.dataset.copy);
@@ -161,6 +212,7 @@ export async function renderSettings({root, settings, icon, onChange, onExplore}
   });
 
   function showProviders(providers) {
+    lastProviders = providers;
     providerGroup.innerHTML = providers.map(provider => providerMarkup(provider, selectedProvider, icon)).join('');
   }
 
@@ -180,7 +232,8 @@ export async function renderSettings({root, settings, icon, onChange, onExplore}
       const visibleProviders = [LOCAL, ...providers.filter(provider => provider?.id && provider.id !== LOCAL.id)];
       showProviders(visibleProviders);
       const active = visibleProviders.find(provider => provider.id === selectedProvider);
-      message.textContent = active?.configured ? '' : '当前保存的模型暂不可用。你可以选择其他已配置的模型。';
+      const usable = active && (active.configured || active.id === LOCAL.id || readKey(active.id));
+      message.textContent = usable ? '' : '当前保存的模型暂不可用。你可以填入自己的密钥，或选择其他可用的模型。';
     } catch {
       if (request.signal.aborted) return;
       showProviders([LOCAL]);

@@ -72,7 +72,8 @@ class CoachRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/health":
             self.json_response(200, {"ok": True})
         elif path == "/api/providers":
-            self.json_response(200, {"providers": self.server.coach.providers()})
+            coach = self.server.coach
+            self.json_response(200, {"providers": coach.providers(), "default": coach.default_provider()})
         elif path == "/api/training":
             self.json_response(200, self.server.coach.training())
         elif path == "/api/course":
@@ -167,12 +168,18 @@ class CoachRequestHandler(BaseHTTPRequestHandler):
         self.json_response(200, result)
 
 
+class QuietServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # The default prints a traceback; request bodies (answers, a visitor's key) stay out of logs.
+        print("Expression Coach: a request failed.", flush=True)
+
+
 def make_server(host, port, *, web_root=WEB_ROOT, coach=None):
     web_root = Path(web_root).resolve()
     if coach is None:
         with (web_root / "catalog.json").open(encoding="utf-8") as catalog_file:
             coach = Coach(json.load(catalog_file))
-    httpd = ThreadingHTTPServer((host, port), CoachRequestHandler)
+    httpd = QuietServer((host, port), CoachRequestHandler)
     httpd.web_root = web_root
     httpd.coach = coach
     return httpd

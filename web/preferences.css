@@ -228,3 +228,20 @@
   .pref-teacher-body h2 { font-size: 18px; }
   .pref-provider-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.pref-key { display: grid; gap: 5px; min-width: 0; }
+.pref-key-label { display: flex; align-items: baseline; gap: 6px; font-size: 12px; font-weight: 650; color: var(--pref-ink); }
+.pref-key-label span { font-weight: 500; font-size: 11px; color: var(--pref-muted); }
+.pref-key-row { display: flex; gap: 5px; min-width: 0; }
+.pref-key-row input {
+  flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 4px 9px; font: inherit; font-size: 12px;
+  border: 1px solid var(--pref-line); border-radius: 6px; background: var(--pref-paper, #fff); color: var(--pref-ink);
+}
+.pref-key-row input:focus-visible { outline: 2px solid #779482; outline-offset: 1px; }
+.pref-key-row button {
+  flex: none; white-space: nowrap;
+  min-height: 34px; padding: 4px 10px; font-size: 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--pref-line); background: var(--pref-paper, #fff); color: var(--pref-ink);
+}
+.pref-key-row .pref-key-save { background: var(--pref-ink); color: white; border-color: var(--pref-ink); }
+.pref-config-help p + p { margin-top: 6px; }
