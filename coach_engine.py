@@ -5,6 +5,7 @@ from coach_protocol import (
     COMPLETION, MAX_FEEDBACK_LENGTH, MAX_NEXT_LENGTH, MODES, STAGES, TASKS,
     Exercise, checked_answer, checked_string, checked_support,
 )
+from expression_rules import build_review
 from coach_prompts import FeedbackFormatError, model_messages, validate_output
 from logic_feedback import coach_logic
 from providers import InvalidProviderOutput, LOCAL_PROVIDER, PROVIDERS, ProviderError, send_request
@@ -254,6 +255,19 @@ class Coach:
 
     def run(self, payload):
         exercise = self.parse(payload)
+        result = self.coach(exercise)
+        review = build_review(exercise, result.pop("verdict", None), result.get("quote", ""))
+        marker = review.pop("cappedMarker", None)
+        if marker and result["source"] == "local" and exercise.stage != "transfer":
+            # Keep the text consistent with the capped verdict, in one clause.
+            note = f"不过「{marker}」把这句说满了，这一步先记作部分说清。"
+            if len(result["feedback"]) + len(note) <= MAX_FEEDBACK_LENGTH:
+                result["feedback"] = result["feedback"].split("\n\n", 1)[0] + note + (
+                    "\n\n" + result["feedback"].split("\n\n", 1)[1] if "\n\n" in result["feedback"] else "")
+        result["review"] = review
+        return result
+
+    def coach(self, exercise):
         if exercise.provider == "local":
             return self.local(exercise)
 

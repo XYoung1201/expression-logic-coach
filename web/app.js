@@ -1,5 +1,6 @@
 import {icon} from './icons.js';
 import {openStudio, describeSupport, describeTransfer} from './studio.js';
+import {isReview, trajectoryMarkup, verdictPill} from './review.js';
 import {renderTeachers, renderSettings} from './preferences.js';
 
 const root = document.querySelector('#main-content');
@@ -235,8 +236,9 @@ function renderHistory() {
     if (draft) return '<a class="record" href="#practice/'+scene.id+'">'+summary+'<span class="record-action">继续练习 '+icon('arrow-right',16)+'</span></a>';
     const stageNames={first:'首答',retry:'重讲',transfer:'换境迁移'};
     return '<details class="record-details"><summary>'+summary+'<span class="record-action">查看复盘 '+icon('chevron-down',16)+'</span></summary><div class="record-turns">'+
-      (criterion?'<p class="record-criterion"><strong>观察目标</strong> '+html(criterion)+'</p>':'')+'<div class="record-samples">'+
-      turns.map(t=>'<section class="record-sample record-sample-'+html(t.stage)+'"><h3>'+html(stageNames[t.stage]||'本轮表达')+'</h3>'+
+      (criterion?'<p class="record-criterion"><strong>观察目标</strong> '+html(criterion)+'</p>':'')+
+      trajectoryMarkup(turns,{hintStages:item.hints||[]})+'<div class="record-samples">'+
+      turns.map(t=>'<section class="record-sample record-sample-'+html(t.stage)+'"><h3>'+html(stageNames[t.stage]||'本轮表达')+(isReview(t.review)?' '+verdictPill(t.review):'')+'</h3>'+
         (t.stage==='transfer'?'<p class="record-transfer">'+html(describeTransfer(item,'saved'))+'</p>':'')+
         (t.stage==='transfer'&&t.prompt?'<p>'+html(t.prompt)+'</p>':'')+'<blockquote>'+html(t.answer)+'</blockquote>'+
         '<small class="record-source">'+html(describeSupport(item,t))+'</small>'+

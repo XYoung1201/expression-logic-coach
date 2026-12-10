@@ -1,0 +1,194 @@
+/* Review panel: verdict, expression constraints, comparison and trajectory. */
+.rv-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.rv-pill small {margin-left: 5px; font-weight: 600; opacity: .8}
+.rv-demonstrated {color: #24603f; background: #e6f1e6}
+.rv-bounded {color: #2f6162; background: #e4eff0}
+.rv-partial {color: #8a5a12; background: #f8efd9}
+.rv-gap {color: #a3452a; background: #f8e8e0}
+.rv-unclear, .rv-unassessed, .rv-explore, .rv-none {color: #626b64; background: #efefe9}
+.rv-none {border-style: dashed}
+
+.rv {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed #d5d9cd;
+}
+.rv-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.rv h3 {margin: 0; font-size: .95rem; color: #253d33}
+.rv-head p {margin: 2px 0 0; font-size: .78rem; color: #667168}
+
+.rv-meter {display: inline-flex; align-items: center; gap: 4px}
+.rv-meter strong {margin-left: 6px; font-size: .82rem; color: #253d33}
+.rv-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #6e9a7f;
+  background: #6e9a7f;
+}
+.rv-dot-flag {border-color: #c0704e; background: #fff6f0}
+
+.rv-flag {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #ecdcd0;
+  border-radius: 10px;
+  background: #fffaf6;
+}
+.rv-flag-focus {border-color: #dfb59c; background: #fdf3ec; box-shadow: inset 3px 0 0 #c0704e}
+.rv-flag-title {display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: .88rem; color: #6e3d29}
+.rv-flag-title small {color: #9a6a54; font-size: .74rem}
+.rv-flag-kicker {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #c0704e;
+  color: #fff;
+  font-size: .7rem;
+  font-weight: 700;
+}
+.rv-flag blockquote {
+  margin: 8px 0 6px;
+  padding-left: 10px;
+  border-left: 2px solid #d9b7a4;
+  color: #33443c;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.rv-flag mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: #f5d2bf;
+  color: inherit;
+  text-decoration: underline wavy #c0704e;
+  text-underline-offset: 3px;
+}
+.rv-flag-why {margin: 0; font-size: .82rem; color: #6c5a50}
+.rv-flag-fix {margin: 5px 0 0; font-size: .85rem; font-weight: 600; color: #284b3d}
+
+.rv-clear {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 10px 13px;
+  border-radius: 9px;
+  background: #ecf4ea;
+  color: #24603f;
+  font-size: .86rem;
+}
+
+.rv-more {margin-top: 10px}
+.rv-more summary {cursor: pointer; font-size: .82rem; color: #667168}
+
+.rv-passed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rv-passed li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eef3ea;
+  color: #3d6b52;
+  font-size: .76rem;
+}
+
+.rv-compare {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.rv-compare-col {padding: 9px 11px; border-radius: 9px; border: 1px solid transparent}
+.rv-compare-col h4 {display: flex; justify-content: space-between; margin: 0 0 4px; font-size: .78rem}
+.rv-compare-col ul {margin: 0; padding-left: 16px; font-size: .8rem}
+.rv-compare-col p {margin: 0; font-size: .8rem; opacity: .7}
+.rv-resolved {background: #e9f3e8; color: #24603f; border-color: #cfe3cc}
+.rv-remaining {background: #f8f0e0; color: #7e5714; border-color: #ecdcb8}
+.rv-added {background: #f8e8e0; color: #a3452a; border-color: #ecd0c2}
+
+.rv-rules {
+  margin-top: 12px;
+  font-size: .84rem;
+  color: #49675a;
+}
+.rv-rules summary {display: inline-flex; align-items: center; gap: 6px; cursor: pointer}
+.rv-rules ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rv-rules li {font-size: .8rem; color: #566259; line-height: 1.5}
+.rv-rules strong {display: block; color: #253d33; font-size: .82rem}
+
+.rv-trajectory {
+  margin: 16px 0;
+  padding: 16px 18px;
+  border: 1px solid #dfe3d6;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fbfcf7, #f4f6ef);
+}
+.rv-trajectory header {display: flex; align-items: center; justify-content: space-between; gap: 12px}
+.rv-trajectory h3 {margin: 0; font-size: .95rem; color: #253d33}
+.rv-trajectory ol {margin: 12px 0 0; padding: 0; list-style: none; position: relative}
+.rv-trajectory li {
+  display: grid;
+  grid-template-columns: 52px auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid #e6e9df;
+}
+.rv-trajectory li:first-child {border-top: 0}
+.rv-trajectory .rv-pill {margin-left: 0; justify-self: start}
+.rv-step {font-weight: 700; font-size: .85rem; color: #253d33}
+.rv-count {font-size: .78rem; color: #667168}
+.rv-note {margin: 10px 0 0; font-size: .74rem; color: #7a847c}
+
+.rv-stamp {
+  display: grid;
+  place-items: center;
+  padding: 6px 14px;
+  border: 2px solid #a64c30;
+  border-radius: 10px;
+  color: #a64c30;
+  transform: rotate(-4deg);
+  animation: rv-stamp .45s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.rv-stamp span {font-weight: 800; letter-spacing: .2em; font-size: .95rem}
+.rv-stamp small {font-size: .66rem}
+.rv-stamp-aided {border-color: #49675a; color: #49675a}
+@keyframes rv-stamp {from {opacity: 0; transform: rotate(-4deg) scale(1.6)}}
+@media (prefers-reduced-motion: reduce) {.rv-stamp {animation: none}}
+
+@media (max-width: 640px) {
+  .rv-compare {grid-template-columns: 1fr}
+  .rv-trajectory li {grid-template-columns: 44px auto 1fr; }
+  .rv-trajectory .rv-count {grid-column: 2 / -1}
+}

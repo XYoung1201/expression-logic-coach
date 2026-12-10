@@ -229,7 +229,9 @@ class ProviderTest(unittest.TestCase):
 
                 coach = Coach(CATALOG, env={env_key: "test-key"}, transport=transport)
                 result = coach.run(submission(provider=provider))
+                review = result.pop("review")
                 self.assertEqual(result, {"source": provider, **REMOTE})
+                self.assertIn("checks", review)
                 request, = requests
                 self.assertEqual(request.type, "https")
                 self.assertTrue(request.host.endswith("." + host_suffix))

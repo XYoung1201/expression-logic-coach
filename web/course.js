@@ -1,3 +1,4 @@
+import {reviewMarkup, rulesMarkup, trajectoryMarkup, verdictPill} from './review.js'
 import {
   DRAFT_KEY, JOURNAL_KEY, buildSteps, chooseReview, courseProgress, echoOf, exposureLabel,
   getStored, hintFor, modes, newRun, present, sampleLabel, savedSummary, submission,
@@ -220,7 +221,7 @@ export function openCourse({root, teachers, settings, icon}) {
     return (showFacts ? factsBox(cardFor(step), {stakes:step.stage === 'first'}) : '') +
       (step.id === 'retry' && focus ? '<details class="course-disclosure"><summary>我刚才对追问的回应</summary><p>' + esc(focus.answer) + '</p></details>' : '') +
       (quick ? gameContext(step) : '') +
-      '<p class="course-prompt">' + esc(prompt) + '</p>' + (sampleTag || '') +
+      '<p class="course-prompt">' + esc(prompt) + '</p>' + (study || blind ? rulesMarkup() : '') + (sampleTag || '') +
       '<form data-course-form="answer"><label class="course-field-label" for="course-answer">' + (scale ? '我的把握' : '我的作答') + '</label>' + text +
       '<div class="course-actions"><button type="submit" class="course-button primary"' + (busy ? ' disabled' : '') + '>' + (busy ? '正在读你的表达…' : '提交本步作答') + '</button>' +
       ((study || blind) && !busy ? hintOptions(step) : '') + (manual && !busy ? button('offline', '改用本题自检') : '') + '</div></form>'
@@ -247,8 +248,12 @@ export function openCourse({root, teachers, settings, icon}) {
     const entry = byId(stage)
     const reply = entry.reply
     const eventChoice = run.story && stage === 'first' && cardFor(current()).id.startsWith('X')
-    return smallTag(providerNames[reply.source] || '教练') + '<blockquote>' + esc(reply.quote) + '</blockquote>' +
-      '<p class="course-feedback-text">' + esc(reply.feedback) + '</p>' +
+    const rounds = ['first', 'retry', 'transfer'].map(id => byId(id)).filter(item => item?.reply?.review)
+      .map(item => ({stage:item.id, review:item.reply.review}))
+    const aided = ['first', 'retry', 'transfer'].filter(id => byId(id)?.support?.hint)
+    return '<div class="course-verdict">' + smallTag(providerNames[reply.source] || '教练') + verdictPill(reply.review) + '</div><blockquote>' + esc(reply.quote) + '</blockquote>' +
+      '<p class="course-feedback-text">' + esc(reply.feedback) + '</p>' + reviewMarkup(reply.review, {stage}) +
+      (stage === 'transfer' ? trajectoryMarkup(rounds, {hintStages:aided}) : '') +
       (reply.fallback ? '<p class="course-muted">' + esc(reply.fallback) + '</p>' : '') +
       (eventChoice ? run.event ? '<div class="course-facts"><small>' + (run.event === 'echo' ? '模拟听众回声' : '本次情境变化') + '</small><p>' +
         esc(run.event === 'echo' ? echoOf(entry.answer) : cardFor(current()).variant) + '</p></div>' :
