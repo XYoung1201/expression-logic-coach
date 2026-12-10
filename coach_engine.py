@@ -1,5 +1,6 @@
 import os
 import re
+import time
 
 from coach_protocol import (
     COMPLETION, MAX_FEEDBACK_LENGTH, MAX_NEXT_LENGTH, MODES, STAGES, TASKS,
@@ -8,7 +9,9 @@ from coach_protocol import (
 from expression_rules import build_review
 from coach_prompts import FeedbackFormatError, model_messages, validate_output
 from logic_feedback import coach_logic
-from providers import InvalidProviderOutput, LOCAL_PROVIDER, PROVIDERS, ProviderError, send_request
+from providers import (
+    InvalidProviderOutput, LOCAL_PROVIDER, PROVIDERS, ProviderAuthError, ProviderError, send_request,
+)
 from training_curriculum import public_training
 
 
@@ -19,6 +22,9 @@ REFERENCE = re.compile(r"这个|那个|这样|那些|他们|它们|这件事")
 CERTAINTY = re.compile(r"一定|肯定|绝对|所有人|总是|应该|没什么")
 SUPPORT = re.compile(r"因为|所以|依据|根据|记录|结果|例如|比如|[0-9０-９]+")
 CONDITION = re.compile(r"如果|除非|只要|否则|当……|前提|在.{1,12}时")
+MODEL_ATTEMPTS = 3  # the first answer plus up to two rewrites when a rule is broken
+REWRITE_WINDOW = 25
+USER_KEY = re.compile(r"[!-~]{8,256}")
 ACTION = re.compile(r"^(?:(?:我|我们)(?:的建议是|建议|会|打算)|建议|接下来|请|先把)")
 
 
@@ -193,6 +199,23 @@ class Coach:
     def providers(self):
         return [dict(LOCAL_PROVIDER)] + [provider.public_info(self.env) for provider in PROVIDERS.values()]
 
+    def default_provider(self):
+        """The provider new visitors start with: an explicit choice, else the first configured online model."""
+        wanted = self.env.get("COACH_DEFAULT_PROVIDER", "").strip()
+        if wanted in PROVIDERS and PROVIDERS[wanted].key(self.env):
+            return wanted
+        return next((pid for pid, provider in PROVIDERS.items() if provider.key(self.env)), "local")
+
+    @staticmethod
+    def user_key(payload):
+        """A visitor's own key: used for this request only, never stored, logged or echoed."""
+        if not isinstance(payload, dict) or payload.get("apiKey") in (None, ""):
+            return None
+        key = payload["apiKey"]
+        if not isinstance(key, str) or not USER_KEY.fullmatch(key.strip()):
+            raise ValueError("填写的模型密钥格式无效，请检查后重试。")
+        return key.strip()
+
     def training(self):
         return public_training(self.scenes)
 
@@ -255,7 +278,7 @@ class Coach:
 
     def run(self, payload):
         exercise = self.parse(payload)
-        result = self.coach(exercise)
+        result = self.coach(exercise, self.user_key(payload))
         review = build_review(exercise, result.pop("verdict", None), result.get("quote", ""))
         marker = review.pop("cappedMarker", None)
         if marker and result["source"] == "local" and exercise.stage != "transfer":
@@ -267,18 +290,24 @@ class Coach:
         result["review"] = review
         return result
 
-    def coach(self, exercise):
+    def coach(self, exercise, user_key=None):
         if exercise.provider == "local":
             return self.local(exercise)
 
         provider = PROVIDERS[exercise.provider]
-        if not provider.key(self.env):
+        key = user_key or provider.key(self.env)
+        if not key:
             return self.local(exercise, f"{provider.name} 尚未配置，已使用本地教练。")
+        owner = "你填写的" if user_key else "服务端的"
 
         instructions, message = model_messages(exercise, provider.model(self.env))
-        for _ in range(2):
+        started = time.monotonic()
+        for attempt in range(MODEL_ATTEMPTS):
+            # A rewrite only starts while it can still finish inside the proxy's 60 s window.
+            if attempt and time.monotonic() - started > REWRITE_WINDOW:
+                break
             try:
-                request = provider.request(self.env, instructions, message)
+                request = provider.request(self.env, instructions, message, key=key)
                 response = self.transport(request)
                 result = validate_output(provider.response_text(response), exercise)
                 return {"source": provider.id, **result}
@@ -286,6 +315,8 @@ class Coach:
                 instructions += f"\n上一次输出需要修正。{error} 请重新生成。"
             except InvalidProviderOutput:
                 instructions += "\n上一次未取得有效文本。请按本阶段契约重新生成。"
+            except ProviderAuthError:
+                return self.local(exercise, f"{provider.name} 拒绝了{owner}密钥，已使用本地教练。")
             except (ProviderError, OSError, ValueError):
                 return self.local(exercise, f"{provider.name} 暂时无法完成请求，已使用本地教练。")
 

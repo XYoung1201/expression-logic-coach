@@ -1,4 +1,5 @@
 import {reviewMarkup, rulesMarkup, trajectoryMarkup, verdictPill} from './review.js'
+import {withKey} from './keys.js'
 import {
   DRAFT_KEY, JOURNAL_KEY, buildSteps, chooseReview, courseProgress, echoOf, exposureLabel,
   getStored, hintFor, modes, newRun, present, sampleLabel, savedSummary, submission,
@@ -374,7 +375,7 @@ export function openCourse({root, teachers, settings, icon}) {
 
   async function getReply(payload, card, offline) {
     if (offline) return selfCheck(payload, card)
-    const response = await fetch('/api/coach', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:request.signal})
+    const response = await fetch('/api/coach', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(withKey(payload)), signal:request.signal})
     if (!response.ok) throw new Error()
     const reply = await response.json()
     if (!reply || typeof reply.next !== 'string' || typeof reply.feedback !== 'string' || !payload.answer.includes(reply.quote) || !reply.quote) throw new Error()
