@@ -29,6 +29,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 server.py
 - `task=scene` 使用场景卡的听众、背景、首答任务和追问，选中的词是练习焦点。`task=word` 使用词卡微情境。请求未指定 `task` 时使用 `word`，以兼容旧客户端。迁移阶段在新情境中检验同一类表达能力。
 - `mode` 的可选值为 `guided`、`adaptive`、`open`。逐步引导会提供短支架，动态调节根据作答和模型名称选择提示量，开放追问让模型自行选择最值得追问的一处。默认动态调节。
 - 教练回复为 `{source, quote, feedback, next, fallback?}`。其中 `quote` 是当前答复的逐字摘录，`next` 是当前唯一的后续动作。最后一轮给出收束反馈和示范。使用了后备本地教练时，`source` 为 `local`，`fallback` 说明切换原因。
+- 每个教练回复都带 `review`：`checks` 列出适用的表达约束（`id`、`label`、`status` 为 `pass` 或 `flag`；触发时另有逐字引文 `quote`、`marker`、`why`、`fix`），`focus` 是本轮唯一的措辞重点，`stats` 给字数与句数。能判定时带 `verdict`（`kind` 与中文 `label`），正面判定被违反约束的引文下调时带 `capped`；重讲阶段带 `compare`（`resolved`、`remaining`、`added`）。`review` 由服务端按原话确定性生成，与所选模型无关。在线模型可在首答和重讲返回可选字段 `verdict`（已说清、部分说清、有缺口、待判断）；空泛夸奖、能力或性格评价、无法照做的建议会被要求重写。规则见[训练框架](references/training-framework.md)。
 
 运行服务器与场景单元测试。
 

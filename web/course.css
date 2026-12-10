@@ -93,3 +93,6 @@
 @media(max-width:850px) {.course-setup {grid-template-columns:1fr}.course-review-card {display:block}.course-review-card small {margin:8px;display:inline-block}.course-emblem {float:right;margin:0 0 8px 18px}}
 @media(max-width:510px) {.course-hero {min-height:176px}.course-hero p {font-size:12px}.course-tabs {gap:6px}.course-game-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.course-game-card div {padding:10px}.course-game-card img {height:76px}.course-game-card strong {font-size:16px}.course-fields {grid-template-columns:1fr}.course-session-top h1 {font-size:24px}.course-shell .course-actions {gap:6px}.course-panel textarea {font-size:16px}}
 @media(prefers-reduced-motion:reduce) {.course-game-card {transition:none}}
+
+.course-verdict {display:flex;align-items:center;gap:10px}
+.course-verdict .rv-pill {margin-left:0}

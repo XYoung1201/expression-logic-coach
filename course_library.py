@@ -194,7 +194,7 @@ def world_data(markdown):
 
 
 RESOURCE_CATEGORIES = {
-    "课程与记录": ("SKILL", "session-protocol", "evening-program", "curriculum", "scenario-index", "progress", "rubric", "user-guide"),
+    "课程与记录": ("SKILL", "training-framework", "session-protocol", "evening-program", "curriculum", "scenario-index", "progress", "rubric", "user-guide"),
     "专项训练": ("logic-lab", "concept-lab", "language-lab", "narrative-lab", "work-execution-lab", "thinking-toolkit", "feedback-examples"),
     "群岛与快局": ("world-atlas", "quick-games"),
     "题卡原文": CARD_SOURCES,

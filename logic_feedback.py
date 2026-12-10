@@ -346,7 +346,8 @@ def teacher_voice(exercise, quote):
     name = exercise.teacher["name"]
     role = {"lin": "我听你说", "shen": "我们细看这一处", "qiao": "换我在现场，会先听这句", "zhou": "看这句"}
     opening = role.get(exercise.teacher["id"], "我听到")
-    return f"{name}：{opening}「{quote}」。"
+    # A quote that already ends a sentence needs no second full stop after 」.
+    return f"{name}：{opening}「{quote}」" + ("" if quote.endswith(("。", "！", "？", "!", "?")) else "。")
 
 
 def comparison(old, new, identical):
@@ -381,13 +382,13 @@ def coach_logic(exercise, lesson):
             step = exercise.scene["retry_task"]
         if exercise.mode == "guided" or (exercise.mode == "adaptive" and result.kind in ("gap", "unclear") and len(exercise.answer) < 18):
             step += FRAMES[lesson.objective]
-        return {"quote": quote, "feedback": voice + result.observation, "next": step}
+        return {"quote": quote, "feedback": voice + result.observation, "next": step, "verdict": result.kind}
     if exercise.stage == "retry":
         prior = exercise.history[0]["answer"]
         original = analyse(exercise, lesson, prior, initial=True)
         feedback = f"{exercise.teacher['name']}：首答说「{original.quote}」，重讲说「{quote}」。"
         feedback += comparison(original, result, prior == exercise.answer)
-        return {"quote": quote, "feedback": feedback, "next": exercise.transfer_prompt}
+        return {"quote": quote, "feedback": feedback, "next": exercise.transfer_prompt, "verdict": result.kind}
 
     feedback = voice + result.observation
     if exercise.shown_transfer_prompt == lesson.transfer_prompt and lesson.transfer_example:
@@ -407,4 +408,4 @@ def coach_logic(exercise, lesson):
         # Older sessions may have a different transfer prompt. Reuse only the
         # learner's own line, including its qualifications, for a spoken opening.
         feedback += f"\n\n示范（不计入独立样本）\n可从你自己的「{quote}」开口，先把这层意思说给眼前的听者。"
-    return {"quote": quote, "feedback": feedback, "next": "本轮完成。"}
+    return {"quote": quote, "feedback": feedback, "next": "本轮完成。", "verdict": result.kind}

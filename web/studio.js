@@ -1,3 +1,4 @@
+import {isReview, reviewMarkup, rulesMarkup, trajectoryMarkup, verdictPill} from './review.js'
 import {mountObjectViewer} from './objects.js'
 import {mountWordGame} from './word-game.js'
 
@@ -373,6 +374,7 @@ export function openStudio({
         ${isSceneOpening && scene.setting ? `<p class="coach-task-context" id="coach-task-context">${markup(scene.setting)}</p>` : ''}
         <p class="coach-task-prompt" id="coach-task-prompt">${markup(promptFor(state.stage))}</p>
         ${objectiveCard()}
+        ${rulesMarkup()}
         ${isRetry ? `
           <details class="coach-disclosure">
             <summary>查看原题</summary>
@@ -427,10 +429,12 @@ export function openStudio({
             <h2 id="coach-feedback-heading">${selectedTeacher ? `${markup(selectedTeacher.name)}的反馈` : '教练反馈'}</h2>
             <p class="coach-feedback-source">来源 · ${markup(source)}</p>
           </div>
+          ${verdictPill(turn.review)}
         </div>
         ${turn.fallback ? `<p class="coach-fallback">${markup(turn.fallback)}</p>` : ''}
         ${turn.quote ? `<figure class="coach-quote"><figcaption>你的原话</figcaption><blockquote>${markup(turn.quote)}</blockquote></figure>` : ''}
         <p class="coach-feedback-body">${markup(turn.feedback)}</p>
+        ${reviewMarkup(turn.review, {stage: turn.stage})}
       </article>`
   }
 
@@ -458,6 +462,7 @@ export function openStudio({
       <section class="coach-panel coach-summary" aria-labelledby="coach-summary-heading">
         <h2 id="coach-summary-heading">本次作答复盘</h2>
         ${objectiveCard()}
+        ${trajectoryMarkup(state.turns, {hintStages: state.hints ?? []})}
         ${state.turns.length ? `<div class="coach-samples">${state.turns.map(turn => `<section class="coach-sample coach-sample-${markup(turn.stage)}">
           <h3>${markup(labels[turn.stage])}</h3>
           ${turn.stage === 'transfer' ? `<p class="coach-transfer-context">${markup(describeTransfer(state))}</p>` : ''}
@@ -663,6 +668,7 @@ export function openStudio({
         hintKind: state.hintKinds[stage],
         quote: typeof data.quote === 'string' && answer.includes(data.quote) ? data.quote : '',
         fallback: typeof data.fallback === 'string' ? data.fallback : '',
+        review: isReview(data.review) ? data.review : null,
         next,
       })
       state.answer = ''
