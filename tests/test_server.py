@@ -485,6 +485,7 @@ class HTTPServerTest(unittest.TestCase):
         (self.web / "assets").mkdir()
         (self.web / "index.html").write_text("<h1>Expression Coach</h1>")
         (self.web / "assets" / "sample.svg").write_text("<svg/>")
+        (self.web / "manifest.webmanifest").write_text("{}")
         (root / "secret.json").write_text('{"SECRET":"private"}')
         (self.web / "assets" / "link.json").symlink_to(root / "secret.json")
         self.httpd = make_server("127.0.0.1", 0, web_root=self.web, coach=Coach(CATALOG, env={}))
@@ -504,6 +505,8 @@ class HTTPServerTest(unittest.TestCase):
             self.assertIn(b"Expression Coach", response.read())
         with urlopen(self.address + "/assets/sample.svg") as response:
             self.assertEqual(response.headers.get_content_type(), "image/svg+xml")
+        with urlopen(self.address + "/manifest.webmanifest") as response:
+            self.assertEqual(response.headers.get_content_type(), "application/manifest+json")
 
     def test_post_returns_an_evidence_anchored_result(self):
         request = Request(
