@@ -30,7 +30,7 @@ class IllustrationTest(unittest.TestCase):
 
 class PhoneIconTest(unittest.TestCase):
     def assert_png(self, url, sizes, opaque=False):
-        data = (WEB / url.removeprefix("/")).read_bytes()
+        data = (WEB / url).read_bytes()
         self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
         width, height = (int.from_bytes(data[i:i + 4], "big") for i in (16, 20))
         self.assertEqual(f"{width}x{height}", sizes)
@@ -46,6 +46,6 @@ class PhoneIconTest(unittest.TestCase):
 
     def test_page_links_the_manifest_and_an_opaque_apple_icon(self):
         page = (WEB / "index.html").read_text(encoding="utf-8")
-        self.assertIn('href="/manifest.webmanifest"', page)
-        self.assertIn('rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png"', page)
-        self.assert_png("/icons/apple-touch-icon.png", "180x180", opaque=True)
+        self.assertIn('href="manifest.webmanifest"', page)
+        self.assertIn('rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png"', page)
+        self.assert_png("icons/apple-touch-icon.png", "180x180", opaque=True)
