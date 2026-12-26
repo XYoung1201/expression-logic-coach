@@ -26,3 +26,26 @@ class IllustrationTest(unittest.TestCase):
                 digest = hashlib.sha256(data).digest()
                 self.assertNotIn(digest, seen)
                 seen.add(digest)
+
+
+class PhoneIconTest(unittest.TestCase):
+    def assert_png(self, url, sizes, opaque=False):
+        data = (WEB / url.removeprefix("/")).read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        width, height = (int.from_bytes(data[i:i + 4], "big") for i in (16, 20))
+        self.assertEqual(f"{width}x{height}", sizes)
+        if opaque:
+            # Colour type 2 is RGB without alpha; phones fill transparent areas with black.
+            self.assertEqual(data[25], 2)
+
+    def test_manifest_icons_match_their_declared_sizes(self):
+        manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
+        for icon in manifest["icons"]:
+            with self.subTest(icon=icon["src"]):
+                self.assert_png(icon["src"], icon["sizes"], opaque=icon["purpose"] == "maskable")
+
+    def test_page_links_the_manifest_and_an_opaque_apple_icon(self):
+        page = (WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/manifest.webmanifest"', page)
+        self.assertIn('rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png"', page)
+        self.assert_png("/icons/apple-touch-icon.png", "180x180", opaque=True)

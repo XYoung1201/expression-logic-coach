@@ -12,6 +12,8 @@ python3 -B server.py
 
 在运行服务的电脑上用浏览器访问 `http://localhost:3000/`。云环境中可通过受访问控制的 HTTP 入口或端口转发访问该端口。可以用 `HOST` 和 `PORT` 设置监听地址和端口。
 
+在手机浏览器中打开后，可用「添加到主屏幕」把言境放到桌面。图标在 `web/icons/`，名称和启动方式在 `web/manifest.webmanifest`。Android 的 Chrome 需要通过 HTTPS 访问才会按应用安装。
+
 ## 练一轮
 
 1. 在「场景探索」搜索词语，或用类别、场合和难度筛选题目。书签会把场景加入「我的收藏」。
